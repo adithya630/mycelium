@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "Mycelium Call Button",
+  "version": "1.8.1",
+  "description": "Job portals: a \ud83d\udcde button calls the candidate on the Spore line, and a \u2795 button copies the candidate's details (name, age, experience, area, salary, education) into the Spore form in Mycelium \u2014 nothing is typed by hand.",
+  "action": {
+    "default_title": "Open Mycelium",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "scripting",
+    "contextMenus",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://fancy-wood-0fa0.adithya-42a.workers.dev/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://fancy-wood-0fa0.adithya-42a.workers.dev/*"
+      ],
+      "exclude_matches": [
+        "https://fancy-wood-0fa0.adithya-42a.workers.dev/register.html*"
+      ],
+      "js": [
+        "mycelium.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://fancy-wood-0fa0.adithya-42a.workers.dev/*",
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "homepage_url": "https://fancy-wood-0fa0.adithya-42a.workers.dev/privacy.html"
+}

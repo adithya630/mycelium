@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Registration — Spore Manpower</title>
+<meta name="description" content="Register free with Spore Manpower for jobs in Chennai, across India and overseas.">
+<meta name="theme-color" content="#16244a">
+<link rel="icon" href="icons/icon-192.png">
+<script>if(/[?&]rec=1/.test(location.search))document.documentElement.classList.add("rec")</script>
+<style>
+:root{--brand:#16244a;--brand2:#2c4482;--accent:#c99a2e;--line:#dfe4ee;--soft:#f2f5fa;--text:#1b2233;--muted:#6b7488;--red:#c23b3b;--green:#178a5a}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Tamil",sans-serif;background:var(--soft);color:var(--text);font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:linear-gradient(150deg,#16244a,#2c4482);color:#fff;padding:22px 18px 54px;text-align:center}
+header .logo{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.3px}
+header h1{margin:14px 0 4px;font-size:23px;line-height:1.25}
+header p{margin:0;opacity:.85;font-size:14.5px}
+header .ta{display:block;font-size:13.5px;opacity:.8;margin-top:2px}
+main{max-width:620px;margin:-38px auto 0;padding:0 12px 120px}
+.card{background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(16,24,40,.07);padding:18px 16px;margin-bottom:12px}
+.card h2{margin:0 0 12px;font-size:16.5px;display:flex;align-items:center;gap:8px}
+.card h2 .n{width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.f{margin-bottom:14px;position:relative}
+.f:last-child{margin-bottom:0}
+label.l{display:block;font-weight:650;font-size:14px;margin-bottom:6px}
+label.l small{font-weight:500;color:var(--muted);margin-left:4px}
+.req{color:var(--red)}
+.inp{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:11px;background:#fff;outline:none;font-size:16px}
+.inp:focus{border-color:var(--brand2)}
+.inp.err{border-color:var(--red);background:#fff7f7}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:5px;min-height:0}
+.hint.ok{color:var(--green)}.hint.bad{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:22px;padding:8px 13px;font-size:14px;font-weight:600;cursor:pointer;color:#3d4559}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{background:#e8eefb;color:var(--brand2);border-radius:16px;padding:5px 6px 5px 11px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.tag button{border:0;background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1.5px solid var(--line);border-radius:11px;box-shadow:0 12px 30px rgba(15,20,35,.16);max-height:280px;overflow:auto;margin-top:4px;display:none}
+.sug div{padding:11px 13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--soft)}
+.sug div small{color:var(--muted);font-size:12px;white-space:nowrap}
+.sug div b{color:var(--brand2)}
+.sug div.on,.sug div:hover{background:#eef3fc}
+.ref{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.consent input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--brand)}
+.hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:40}
+.bar .in{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.prog{flex:1;font-size:12.5px;color:var(--muted)}
+.prog i{display:block;height:6px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:4px}
+.prog i b{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.btn{border:0;border-radius:12px;padding:14px 20px;font-weight:750;font-size:16px;cursor:pointer;background:var(--brand);color:#fff;white-space:nowrap}
+.btn:disabled{opacity:.6}
+.btn.wa{background:#1a9c55}
+.btn.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--line)}
+.done{text-align:center;padding:30px 18px}
+.done .ok{width:70px;height:70px;border-radius:50%;background:#e3f5ec;color:var(--green);font-size:38px;display:inline-flex;align-items:center;justify-content:center}
+.done h2{display:block;margin:14px 0 6px;font-size:22px}
+.done .refno{display:inline-block;background:var(--soft);border-radius:10px;padding:8px 14px;font-weight:800;letter-spacing:1px;margin:8px 0 16px}
+.done .btns{display:grid;gap:10px;max-width:340px;margin:0 auto}
+.err-box{background:#fff3e0;color:#7a4a00;border-radius:11px;padding:12px;font-size:14px;margin-bottom:12px;display:none}
+footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 0 20px}
+
+.sub{font-size:13px;color:var(--muted);margin:-6px 0 12px}
+.chk{display:flex;gap:9px;align-items:center;font-size:14.5px;font-weight:600;margin:4px 0 10px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--brand)}
+.rrow{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:11px;padding:8px 8px 8px 12px;margin-top:8px;flex-wrap:wrap}
+.rrow b{flex:1;min-width:120px;font-size:14.5px}.rrow small{color:var(--muted);font-size:12px;display:block;font-weight:500}
+.rrow select{border:1.5px solid var(--line);border-radius:9px;padding:7px 8px;background:#fff;font-size:14px}
+.rrow .x{border:0;background:#fff;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer;color:var(--muted)}
+.vq{border-left:4px solid var(--accent)}
+.hide{display:none!important}
+.recOnly{display:none}
+.rec .recOnly{display:block}
+.rec header,.rec footer,.rec .hp{display:none}
+.rec main{margin-top:10px;padding-bottom:110px}
+.rec .consent+*{}
+</style>
+</head><body>
+<header>
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" opacity=".14"/><circle cx="20" cy="20" r="6" fill="#fff"/><g fill="#fff"><circle cx="35" cy="20" r="2.2"/><circle cx="29.7" cy="27" r="1.6"/><circle cx="24.6" cy="34.3" r="2.2"/><circle cx="16.3" cy="31.4" r="1.6"/><circle cx="7.9" cy="28.8" r="2.2"/><circle cx="8" cy="20" r="1.6"/><circle cx="7.9" cy="11.2" r="2.2"/><circle cx="16.3" cy="8.6" r="1.6"/><circle cx="24.6" cy="5.7" r="2.2"/><circle cx="29.7" cy="13" r="1.6"/></g></svg>SPORE MANPOWER</div>
+  <h1>Register free for jobs</h1>
+  <p>Chennai · Pan India · Overseas</p>
+  <span class="ta">வேலைக்கு இலவசமாக பதிவு செய்யுங்கள்</span>
+</header>
+
+<main>
+<form id="reg" novalidate autocomplete="off">
+  <div class="err-box" id="topErr"></div>
+
+  <div class="card recOnly"><h2>Calling from</h2><div class="f"><div class="chips" data-single="source" data-o="Naukri|Indeed|Apna|WorkIndia|Job Hai|Shine|Foundit|QuikrJobs|OLX|LinkedIn|Facebook|Instagram|WhatsApp|Walk-in|Referral|Calliyo call"></div></div></div>
+
+  <div class="card">
+    <h2><span class="n">1</span>About you</h2>
+    <div class="f"><label class="l" for="name">Full name <span class="req">*</span><small>பெயர்</small></label><input class="inp" id="name" maxlength="80" autocomplete="name" placeholder="As on Aadhaar"></div>
+    <div class="f"><label class="l" for="phone">Mobile number <span class="req">*</span><small>மொபைல் எண்</small></label><input class="inp" id="phone" inputmode="numeric" maxlength="14" autocomplete="tel-national" placeholder="10-digit mobile"><div class="hint" id="phoneHint"></div></div>
+    <div class="f"><label class="l">WhatsApp / alternate number</label><label class="chk"><input type="checkbox" id="waSame" checked> WhatsApp is the same as mobile</label>
+      <input class="inp hide" id="alt" inputmode="numeric" maxlength="14" placeholder="WhatsApp number"></div>
+    <div class="row2">
+      <div class="f"><label class="l">Gender</label><div class="chips" data-single="gender" data-o="Male|Female|Other"></div></div>
+      <div class="f"><label class="l" for="age">Age</label><input class="inp" id="age" type="number" inputmode="numeric" min="16" max="70" placeholder="Years"></div>
+    </div>
+    <div class="f"><label class="l" for="email">Email <small>(optional)</small></label><input class="inp" id="email" type="email" maxlength="80" placeholder="optional"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>Where you live & can work</h2>
+    <div class="f"><label class="l" for="loc">Current location <span class="req">*</span><small>ஊர்</small></label><input class="inp" id="loc" data-ta="loc" placeholder="Start typing… e.g. Vada → Vadapalani"><div class="sug"></div></div>
+    <div class="f"><label class="l">Can travel up to</label><div class="chips" data-single="travel" data-o="Same area only|Within 5 km|Within 10 km|Anywhere in Chennai|Anywhere"></div></div>
+    <div class="f"><label class="l" for="prefLoc">Preferred job locations</label><input class="inp" id="prefLoc" data-ta="loc" data-multi-into="prefLocTags" placeholder="Add locations…"><div class="sug"></div><div class="tags" id="prefLocTags"></div></div>
+    <label class="chk"><input type="checkbox" id="relocate"> Willing to relocate to another city</label>
+    <label class="chk"><input type="checkbox" id="overseas"> Interested in overseas jobs</label>
+    <div class="f hide" id="passportWrap"><label class="l">Passport</label><div class="chips" data-single="passport" data-o="Valid passport|Applied|No passport"></div></div>
+    <div class="f"><label class="l" for="native">Native place</label><input class="inp" id="native" data-ta="loc" placeholder="e.g. Tirunelveli, Odisha, Kerala…"><div class="sug"></div></div>
+    <div class="f"><label class="l" for="addrLine">Current address / landmark <small>(optional)</small></label><input class="inp" id="addrLine" maxlength="160" placeholder="Door no, street, landmark"></div>
+    <div class="f"><label class="l">Staying here since</label><div class="chips" data-single="addrSince" data-o="< 6 months|6–12 months|1–3 years|3+ years"></div></div>
+    <div class="f"><label class="l">Staying with</label><div class="chips" data-single="stayWith" data-o="Family|Relatives|Friends / room|Hostel / PG|Employer's place"></div></div>
+    <div class="f"><label class="l">Is your Aadhaar address the same as where you live now?</label><div class="chips" data-single="aadhaarSame" data-o="Same as current|Different area, same city|Different district / state|Not sure / no Aadhaar"></div></div>
+    <div class="f hide" id="aadhaarAreaWrap"><label class="l" for="aadhaarArea">Aadhaar address – area / district</label><input class="inp" id="aadhaarArea" data-ta="loc" placeholder="e.g. Tirunelveli, Tamil Nadu"><div class="sug"></div></div>
+    <div class="f"><label class="l">Proof for current address</label><div class="chips" data-multi="addrProof" data-o="Rental agreement|EB bill|Gas bill|Bank passbook|Voter ID|Employer letter|None yet"></div></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>The work you can do</h2>
+    <div class="f"><label class="l" for="role">What work can you do? <span class="req">*</span><small>வேலை</small></label><input class="inp" id="role" data-ta="role" placeholder="Type any letter… e.g. b → Baby Care Taker, s → Security Guard"><div class="sug"></div><div class="hint" id="catHint"></div><div id="roleRows"></div></div>
+    <div class="f"><label class="l" for="skills">Key skills</label><input class="inp" id="skills" data-ta="skill" data-multi-into="skillTags" placeholder="Type skill, press Enter…"><div class="sug"></div><div class="tags" id="skillTags"></div></div>
+    <div class="f"><label class="l" for="edu">Education <small>கல்வி</small></label><input class="inp" id="edu" data-ta="edu" placeholder="e.g. 10th, ITI, GNM, B.Com"><div class="sug"></div></div>
+    <div class="f"><label class="l" for="mtongue">Mother tongue</label><input class="inp" id="mtongue" data-ta="lang" placeholder="e.g. Tamil"><div class="sug"></div></div>
+    <div class="f"><label class="l">Languages known <small>மொழிகள்</small></label><div class="chips" data-multi="languages" id="langChips"></div>
+      <input class="inp" id="moreLang" data-ta="lang" data-multi-into="langTags" placeholder="More… Sourashtra, Tulu, Arabic…" style="margin-top:8px"><div class="sug"></div><div class="tags" id="langTags"></div></div>
+    <div class="row2">
+      <div class="f"><label class="l">English speaking</label><div class="chips" data-single="english" data-o="None|Basic|Can manage|Fluent"></div></div>
+      <div class="f"><label class="l">Hindi speaking</label><div class="chips" data-single="hindi" data-o="None|Basic|Can manage|Fluent"></div></div>
+    </div>
+    <div class="f"><label class="l" for="exp">Total experience (overall) <small>அனுபவம்</small></label><input class="inp" id="exp" data-ta="exp" placeholder="Fresher, 2 years…"><div class="sug"></div></div>
+    <div class="f"><label class="l" for="company">Last company / employer <small>(optional)</small></label><input class="inp" id="company" data-ta="company" maxlength="100"><div class="sug"></div></div>
+    <div class="row2">
+      <div class="f"><label class="l" for="curSal">Current salary (₹/month)</label><input class="inp" id="curSal" inputmode="decimal" placeholder="e.g. 15k or 15000"><div class="hint" data-sal="curSal"></div></div>
+      <div class="f"><label class="l" for="expSal">Expected salary (₹/month)</label><input class="inp" id="expSal" inputmode="decimal" placeholder="e.g. 18k"><div class="hint" data-sal="expSal"></div></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="accom"> I need accommodation</label>
+    <div class="f"><label class="l">When can you join?</label><div class="chips" data-single="avail" data-o="Immediate|Within 7 days|15 days|30 days|60+ days"></div></div>
+    <div class="f"><label class="l">Has / owns</label><div class="chips" data-multi="assets" data-o="Smartphone|WhatsApp|Two-wheeler|Driving licence|Laptop|Bank account"></div></div>
+    <div class="f"><label class="l" for="reason">Reason for job change</label><input class="inp" id="reason" data-ta="reason" data-multi-into="reasonTags" placeholder="Low salary, long distance…"><div class="sug"></div><div class="tags" id="reasonTags"></div></div>
+    <div class="f"><label class="l">Resume / profile</label><div class="chips" data-single="resume" data-o="Will send|No resume"></div><div class="hint">You can send your resume on WhatsApp after registering.</div></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">4</span>Timing & stay</h2>
+    <div class="f"><label class="l">Stay preference</label><div class="chips" data-single="stay" data-o="Stay (live-in)|Non-stay (live-out)|Both stay & non-stay"></div></div>
+    <div class="f"><label class="l">Shifts you can do</label><div class="chips" data-multi="shifts" data-o="24 hrs (live-in)|Full day 12 hrs|Day shift|Night shift|Morning part-time|Evening part-time|Hourly / on-call|Weekends only"></div></div>
+    <div class="f"><label class="l" for="timing">Specific timing</label><input class="inp" id="timing" data-ta="timing" placeholder="e.g. 7 AM – 11 AM"><div class="sug"></div></div>
+    <div class="f"><label class="l">Weekly off</label><div class="chips" data-single="weekoff" data-o="Weekly off needed|2 days / month|No off needed|Flexible"></div></div>
+    <div class="f"><label class="l" for="custom">Customised arrangement</label><input class="inp" id="custom" data-ta="custom" data-multi-into="customTags" placeholder="e.g. Mon–Fri only, evening cooking only…"><div class="sug"></div><div class="tags" id="customTags"></div></div>
+  </div>
+
+  <div class="card hide" id="homeCard" style="border-left:4px solid #8e5ba8">
+    <h2>🏠 Home care details</h2>
+    <div class="f"><label class="l" for="duties">Duties willing to do</label><input class="inp" id="duties" data-ta="duty" data-multi-into="dutyTags" placeholder="Cooking, utensils, baby care…"><div class="sug"></div><div class="tags" id="dutyTags"></div></div>
+    <div id="hcCook"><div class="f"><label class="l">Cooking</label><div class="chips" data-single="cookType" data-o="Veg only|Veg & non-veg|Will learn"></div></div>
+      <div class="f"><label class="l" for="cuisines">Cuisines</label><input class="inp" id="cuisines" data-ta="cuisine" data-multi-into="cuisineTags" placeholder="South Indian, Chettinad…"><div class="sug"></div><div class="tags" id="cuisineTags"></div></div></div>
+    <div id="hcPatient"><div class="f"><label class="l" for="patientTypes">Patient / elder care you can handle</label><input class="inp" id="patientTypes" data-ta="patient" data-multi-into="patientTags" placeholder="Bed-ridden, dementia, post-surgery…"><div class="sug"></div><div class="tags" id="patientTags"></div></div>
+      <div class="f"><label class="l">Comfortable with</label><div class="chips" data-single="patientGender" data-o="Male patients|Female patients|Both"></div></div></div>
+    <div id="hcBaby"><div class="f"><label class="l">Baby / child age group</label><div class="chips" data-multi="babyAge" data-o="Newborn (0–6 mo)|6 mo – 2 yrs|2 – 5 yrs|5+ yrs|Twins"></div></div></div>
+    <div class="row2">
+      <div class="f" id="salStayWrap"><label class="l" for="salStay">Expected – stay (₹/month)</label><input class="inp" id="salStay" inputmode="decimal" placeholder="e.g. 18k"><div class="hint" data-sal="salStay"></div></div>
+      <div class="f" id="salNonWrap"><label class="l" for="salNon">Expected – non-stay (₹/month)</label><input class="inp" id="salNon" inputmode="decimal" placeholder="e.g. 14k"><div class="hint" data-sal="salNon"></div></div>
+    </div>
+    <div class="f"><label class="l" for="comfort">Comfortable with</label><input class="inp" id="comfort" data-ta="comfort" data-multi-into="comfortTags" placeholder="Pets, non-veg house, big family…"><div class="sug"></div><div class="tags" id="comfortTags"></div></div>
+    <div class="f"><label class="l">Documents available</label><div class="chips" data-multi="docs" data-o="ID proof|Address proof|Police verification|Previous employer reference|Nursing certificate|Medical fitness"></div></div>
+  </div>
+
+  <div id="vqHost"></div>
+
+  <div class="card">
+    <h2><span class="n">5</span>Referral</h2>
+    <div class="f"><label class="l" for="refBy">Who referred you? <small>(optional)</small></label><input class="inp" id="refBy" data-ta="refby" maxlength="80" placeholder="Name or phone… or Walk-in / Social media"><div class="sug"></div></div>
+    <div class="f"><label class="l">Willing to refer other candidates?</label><div class="chips" data-single="referWilling" data-o="Yes – will refer|Already referred|Maybe later|No"></div></div>
+    <div id="referMore" class="hide">
+      <div class="f"><label class="l">How many people can you refer?</label><div class="chips" data-single="referCount" data-o="1–2|3–5|5–10|10+"></div></div>
+      <div class="f"><label class="l" for="referRoles">Roles you can refer</label><input class="inp" id="referRoles" data-ta="role" data-multi-into="referRoleTags" placeholder="Maids, drivers, security…"><div class="sug"></div><div class="tags" id="referRoleTags"></div></div>
+      <div class="f"><label class="l">Friends who need a job <small>(optional)</small></label>
+        <div class="ref"><input class="inp" data-ref="name" maxlength="60" placeholder="Friend's name"><input class="inp" data-ref="phone" inputmode="numeric" maxlength="14" placeholder="Their mobile"></div>
+        <div class="ref"><input class="inp" data-ref="name" maxlength="60" placeholder="Friend's name"><input class="inp" data-ref="phone" inputmode="numeric" maxlength="14" placeholder="Their mobile"></div>
+        <div class="ref"><input class="inp" data-ref="name" maxlength="60" placeholder="Friend's name"><input class="inp" data-ref="phone" inputmode="numeric" maxlength="14" placeholder="Their mobile"></div></div>
+    </div>
+    <div class="f"><label class="l">Interested to work as Spore sub-agent?</label><div class="chips" data-single="subAgent" data-o="Yes|Interested – discuss|No"></div></div>
+    <div id="subWrap" class="hide">
+      <div class="f"><label class="l">You are</label><div class="chips" data-single="subType" data-o="Already a placement agent|Has own team / group|Community / village contact|Individual"></div></div>
+      <div class="f"><label class="l" for="subAreas">Areas you can source from</label><input class="inp" id="subAreas" data-ta="loc" data-multi-into="subAreaTags" placeholder="Areas, districts, states…"><div class="sug"></div><div class="tags" id="subAreaTags"></div></div>
+      <div class="f"><label class="l">Categories you can supply</label><div class="chips" data-multi="subCats" id="subCatChips"></div></div>
+      <div class="f"><label class="l">Network size</label><div class="chips" data-single="subSize" data-o="Below 10|10–50|50–200|200+"></div></div>
+      <div class="f"><label class="l">Commission expectation</label><div class="chips" data-single="subComm" data-o="Fixed per placement|% of first salary|To discuss"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">6</span>Anything else?</h2>
+    <div class="f"><textarea class="inp" id="notes" rows="3" maxlength="600" placeholder="Anything else we should know"></textarea></div>
+    <div class="hp" aria-hidden="true"><label>Company website<input id="website" tabindex="-1" autocomplete="off"></label></div>
+    <label class="consent"><input type="checkbox" id="consent"><span>I agree that Spore Manpower may keep my details to contact me about jobs and share them only with employers for jobs I agree to. I can ask for my details to be deleted at any time. <span class="req">*</span></span></label>
+  </div>
+</form>
+
+<div id="doneBox" class="card done" style="display:none"></div>
+<footer>Spore Manpower · Chennai · Your details are kept private.</footer>
+</main>
+
+<div class="bar" id="bar"><div class="in"><div class="prog"><span id="progTxt">Fill in your details</span><i><b id="progBar"></b></i></div><button class="btn" id="submitBtn" type="button">Register</button></div></div>
+<script src="config.js"></script>
+<script src="sr-data.js"></script>
+<script src="spore-map.js"></script>
+<script>
+(function(){
+"use strict";
+const WA_NUMBER="919176231777";
+const CFG=window.MYCELIUM_CONFIG||{};
+const MAP=window.SPORE_MAP;
+const REC=document.documentElement.classList.contains("rec");
+const VIA=(function(){try{const q=new URLSearchParams(location.search);const ok=["Naukri","Indeed","Apna","WorkIndia","Job Hai","Shine","Foundit","QuikrJobs","OLX","LinkedIn","Facebook","Instagram","WhatsApp"];const s=q.get("src")||"";const j=q.get("job")||"";return{src:ok.includes(s)?s:"",job:/^[\w-]{1,40}$/.test(j)?j:"",title:(q.get("t")||"").replace(/[<>]/g,"").slice(0,60)}}catch(e){return{src:"",job:"",title:""}}})();
+if(!REC&&VIA.title){document.addEventListener("DOMContentLoaded",function(){const h=document.querySelector("header h1");if(h){const d=document.createElement("div");d.id="viaJob";d.style.cssText="margin-top:8px;font-size:14px;font-weight:600;opacity:.92";d.textContent="Applying for: "+VIA.title;h.insertAdjacentElement("afterend",d)}})}
+const DK=REC?"spore_rec_draft2":"spore_reg_draft2";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const byId=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const digits=p=>MAP.digits(p);
+const validPhone=p=>/^[6-9]\d{9}$/.test(digits(p));
+const money=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+
+/* ---------- chips from data-o ---------- */
+$$("[data-o]").forEach(g=>{g.innerHTML=g.dataset.o.split("|").map(o=>`<button type="button" class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join("")});
+const TOP_LANGS=["Tamil","English","Hindi","Telugu","Malayalam","Kannada","Bengali","Odia"];
+byId("langChips").innerHTML=TOP_LANGS.map(l=>`<button type="button" class="chip ${l==="Tamil"?"on":""}" data-v="${esc(l)}">${esc(l)}</button>`).join("");
+byId("subCatChips").innerHTML=CATS.map(([c])=>`<button type="button" class="chip" data-v="${esc(c)}">${esc(c)}</button>`).join("");
+
+/* ---------- suggestion lists: the same ones the recruiter uses ---------- */
+const S=a=>a.map(v=>({v,sub:"",keys:[]}));
+const LISTS={
+  loc:LOCS.map(x=>({v:x.label,sub:x.meta,keys:String(x.alias||"").split(/\s+/).filter(Boolean),w:x.w||0})),
+  role:ROLE_LIST.map(x=>({v:x.label,sub:x.cat,cat:x.cat,keys:String(x.alias||"").split(/\s+/).filter(Boolean),w:x.w||0})),
+  skill:S(ALL_SKILLS),edu:S(EDU),lang:S(LANGS),exp:S(EXP),company:S(COMPANIES),reason:S(REASONS),timing:S(TIMINGS),custom:S(CUSTOM),
+  duty:S(DUTIES),cuisine:S(CUISINES),patient:S(PATIENT_TYPES),comfort:S(COMFORT),refby:S(["Walk-in","Social media","Friend / family","Spore staff","Poster / Flyer","sporemanpower.com"])
+};
+const SHOW_EMPTY=new Set(["skill","edu","exp","reason","timing","custom","duty","cuisine","patient","comfort","refby","lang"]);
+const condense=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function score(text,q){const c=String(text).toLowerCase();if(c===q)return 1000;if(c.startsWith(q))return 900-c.length*.5;const w=c.split(/[\s\/(),.&–-]+/);const wi=w.findIndex(x=>x.startsWith(q));if(wi>=0)return 800-wi*10;const qc=condense(q),cc=condense(c);if(qc&&cc.startsWith(qc))return 700;if(qc.length>=3&&cc.includes(qc))return 500;return 0}
+function rank(items,q,max){q=q.toLowerCase().trim();const out=[];for(const it of items){let best=0,via="";[it.v].concat(it.keys||[]).forEach(k=>{const s=score(k,q);if(s>best){best=s;via=k===it.v?"":k}});if(best>0)out.push(Object.assign({},it,{s:best+(it.w||0)*5+(it.boost||0),via}))}
+  return out.sort((a,b)=>b.s-a.s).slice(0,max)}
+const mainCat=()=>roleExp[0]?roleExp[0].category:"";
+function suggestions(type,q,el){
+  let items=LISTS[type]||[];
+  if(type==="skill"){const cats=new Set(roleExp.map(r=>r.category));items=items.map(x=>Object.assign({},x,{boost:[...cats].some(c=>(SKILLS_BY_CAT[c]||[]).includes(x.v))?80:0}));
+    if(!q.trim()){const pref=[];cats.forEach(c=>(SKILLS_BY_CAT[c]||[]).forEach(s=>{if(!pref.includes(s))pref.push(s)}));return (pref.length?pref:ALL_SKILLS).slice(0,10).map(v=>({v,sub:""}))}}
+  if(type==="role"){const c=mainCat();items=items.map(x=>Object.assign({},x,{boost:c&&x.cat===c?40:0}))}
+  if(!q.trim())return SHOW_EMPTY.has(type)?items.slice(0,10):[];
+  return rank(items,q,8);
+}
+function hl(t,q){const i=t.toLowerCase().indexOf(q.toLowerCase().trim());if(!q.trim()||i<0)return esc(t);return esc(t.slice(0,i))+"<b>"+esc(t.slice(i,i+q.trim().length))+"</b>"+esc(t.slice(i+q.trim().length))}
+const multi={prefLocTags:[],skillTags:[],langTags:[],reasonTags:[],customTags:[],dutyTags:[],cuisineTags:[],patientTags:[],comfortTags:[],referRoleTags:[],subAreaTags:[]};
+let act=null;
+function openSug(el){
+  const box=el.parentElement.querySelector(".sug");if(!box)return;const q=el.value;
+  const taken=el.id==="role"?roleExp.map(r=>r.role):el.dataset.multiInto?multi[el.dataset.multiInto]:[];
+  const items=suggestions(el.dataset.ta,q,el).filter(x=>!taken.includes(x.v));
+  act={el,box,items,i:q.trim()?0:-1};
+  if(!items.length){box.style.display="none";return}
+  box.innerHTML=items.map((x,k)=>`<div data-k="${k}" class="${k===act.i?"on":""}"><span>${hl(x.v,q)}${x.via?` <small>“${esc(x.via)}”</small>`:""}</span>${x.sub?`<small>${esc(x.sub)}</small>`:""}</div>`).join("");
+  box.style.display="block";
+}
+function closeSug(){if(act)act.box.style.display="none";act=null}
+function pick(k){
+  if(!act)return;const{el,items}=act;const it=items[k];if(!it)return;
+  if(el.id==="role"){addRole(it.v,it.cat);el.value="";openSug(el);el.focus()}
+  else if(el.dataset.multiInto){addTag(el.dataset.multiInto,it.v);el.value="";openSug(el);el.focus()}
+  else{el.value=it.v;closeSug();el.dispatchEvent(new Event("change",{bubbles:true}))}
+  onChange();
+}
+function addTag(key,v){v=String(v).trim();if(!v||multi[key].includes(v)||multi[key].length>=25)return;multi[key].push(v);drawTags(key)}
+function drawTags(key){byId(key).innerHTML=multi[key].map((v,i)=>`<span class="tag">${esc(v)}<button type="button" data-untag="${key}" data-i="${i}" aria-label="Remove">×</button></span>`).join("")}
+document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.ta)openSug(e.target)});
+document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.ta)openSug(e.target)});
+document.addEventListener("focusout",e=>{if(act&&e.target===act.el)setTimeout(()=>{if(act&&document.activeElement!==act.el)closeSug()},180)});
+document.addEventListener("keydown",e=>{
+  const el=e.target;
+  if(act&&el===act.el&&act.box.style.display==="block"){
+    const n=act.items.length;
+    if(e.key==="ArrowDown"){e.preventDefault();act.i=(act.i+1)%n;hiSug();return}
+    if(e.key==="ArrowUp"){e.preventDefault();act.i=(act.i-1+n)%n;hiSug();return}
+    if(e.key==="Enter"&&act.i>=0){e.preventDefault();pick(act.i);return}
+    if(e.key==="Escape"){closeSug();return}
+  }
+  if(e.key==="Enter"&&el.id==="role"&&el.value.trim()){e.preventDefault();addRole(el.value.trim());el.value="";closeSug();onChange();return}
+  if(e.key==="Enter"&&el.dataset&&el.dataset.multiInto&&el.value.trim()){e.preventDefault();addTag(el.dataset.multiInto,el.value);el.value="";closeSug();onChange()}
+  if(e.key==="Enter"&&el.tagName==="INPUT")e.preventDefault();
+});
+function hiSug(){act.box.querySelectorAll("div").forEach((x,k)=>x.classList.toggle("on",k===act.i))}
+document.addEventListener("mousedown",e=>{const d=e.target.closest(".sug div");if(d&&act){e.preventDefault();pick(Number(d.dataset.k))}});
+
+/* ---------- roles with experience (same as the recruiter's role rows) ---------- */
+let roleExp=[];
+function guessCat(role){const r=role.toLowerCase();const hit=ROLE_LIST.find(x=>x.label.toLowerCase()===r)||ROLE_LIST.find(x=>(x.label+" "+x.alias).toLowerCase().includes(r));return hit?hit.cat:""}
+function addRole(role,cat){role=String(role).trim();if(!role||roleExp.some(x=>x.role===role)||roleExp.length>=8)return;roleExp.push({role,category:cat||guessCat(role),experience:""});drawRoles()}
+function drawRoles(){
+  byId("roleRows").innerHTML=roleExp.map((r,i)=>`<div class="rrow"><b>${esc(r.role)}<small>${i===0?"Main work · ":""}${esc(r.category||"Other")}</small></b>
+    <select data-rexp="${i}" aria-label="Experience in ${esc(r.role)}"><option value="">Experience…</option>${EXP.map(x=>`<option ${x===r.experience?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <button type="button" class="x" data-rdel="${i}" aria-label="Remove">×</button></div>`).join("");
+  byId("catHint").textContent=roleExp.length?(roleExp.length>1?"First one is your main work. ":"")+"Add more if you can do other work too.":"";
+  updateHomeCare();
+}
+document.addEventListener("change",e=>{const s=e.target.closest("[data-rexp]");if(s){roleExp[+s.dataset.rexp].experience=s.value;onChange()}});
+document.addEventListener("click",e=>{const d=e.target.closest("[data-rdel]");if(d){roleExp.splice(+d.dataset.rdel,1);drawRoles();onChange()}});
+
+/* ---------- home care + screening questions (shown by the work chosen) ---------- */
+function updateHomeCare(){
+  const cats=new Set(roleExp.map(r=>r.category));
+  byId("homeCard").classList.toggle("hide",![...cats].some(c=>HC_CATS.has(c)));
+  const text=roleExp.map(r=>r.role).concat(multi.dutyTags).join(" | ");
+  byId("hcCook").classList.toggle("hide",!RX.cook.test(text));
+  byId("hcPatient").classList.toggle("hide",!RX.patient.test(text));
+  byId("hcBaby").classList.toggle("hide",!RX.baby.test(text));
+  renderVQ();
+}
+const vqVal={};let vqDrawn="";
+function renderVQ(){
+  const cats=[...new Set(roleExp.map(r=>r.category))].filter(c=>VQ[c]);const key=cats.join("|");if(key===vqDrawn)return;vqDrawn=key;
+  byId("vqHost").innerHTML=cats.map(cat=>{vqVal[cat]=vqVal[cat]||{};
+    return `<div class="card vq" style="border-left-color:${CATCOLOR[cat]||"var(--accent)"}"><h2>${esc(cat)} — a few questions</h2>${VQ[cat].map((q,i)=>{
+      const id=`vq_${CATS.findIndex(c=>c[0]===cat)}_${i}`;const v=vqVal[cat][q.k];
+      if(q.t==="text")return `<div class="f"><label class="l" for="${id}">${esc(q.k)}</label><input class="inp" id="${id}" data-vq="${esc(cat)}" data-k="${esc(q.k)}" list="${id}_l" value="${esc(v||"")}"><datalist id="${id}_l">${(q.o||[]).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>${q.h?`<div class="hint">${esc(q.h)}</div>`:""}</div>`;
+      return `<div class="f"><label class="l">${esc(q.k)}</label><div class="chips" data-vqg="${esc(cat)}" data-k="${esc(q.k)}" data-m="${q.t==="many"?1:""}">${(q.o||[]).map(o=>`<button type="button" class="chip ${(Array.isArray(v)?v.includes(o):v===o)?"on":""}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>${q.h?`<div class="hint">${esc(q.h)}</div>`:""}</div>`;
+    }).join("")}</div>`}).join("");
+}
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.vq){vqVal[t.dataset.vq][t.dataset.k]=t.value.trim()}});
+
+/* ---------- chips ---------- */
+document.addEventListener("click",e=>{
+  const ut=e.target.closest("[data-untag]");if(ut){multi[ut.dataset.untag].splice(Number(ut.dataset.i),1);drawTags(ut.dataset.untag);updateHomeCare();onChange();return}
+  const c=e.target.closest(".chip");if(!c)return;
+  const grp=c.parentElement;
+  if(grp.dataset.vqg){const cat=grp.dataset.vqg,k=grp.dataset.k;if(grp.dataset.m){c.classList.toggle("on");vqVal[cat][k]=[...grp.querySelectorAll(".chip.on")].map(x=>x.dataset.v)}
+    else{const was=c.classList.contains("on");grp.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));if(!was)c.classList.add("on");vqVal[cat][k]=was?"":c.dataset.v}onChange();return}
+  if(grp.dataset.multi)c.classList.toggle("on");
+  else if(grp.dataset.single){const was=c.classList.contains("on");grp.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));if(!was)c.classList.add("on")}
+  onChange();
+});
+const single=k=>{const c=document.querySelector(`[data-single="${k}"] .chip.on`);return c?c.dataset.v:""};
+const multiChips=k=>[...document.querySelectorAll(`[data-multi="${k}"] .chip.on`)].map(x=>x.dataset.v);
+function setSingle(k,v){document.querySelectorAll(`[data-single="${k}"] .chip`).forEach(x=>x.classList.toggle("on",v!==""&&x.dataset.v===String(v)))}
+function setMulti(k,a){document.querySelectorAll(`[data-multi="${k}"] .chip`).forEach(x=>x.classList.toggle("on",(a||[]).includes(x.dataset.v)))}
+
+/* ---------- salary (same rules as the recruiter form) ---------- */
+function parseSal(v){let s=String(v||"").toLowerCase().replace(/[₹,\s]/g,"").replace(/rs\.?/,"");if(!s)return null;let m=s.match(/^([\d.]+)(k|thousand)$/);if(m)return Math.round(parseFloat(m[1])*1000);
+  m=s.match(/^([\d.]+)(l|lpa|lakh|lakhs|lac|lacs)(pa)?$/);if(m)return Math.round(parseFloat(m[1])*100000/12);const n=Number(s);if(!isFinite(n)||n<0)return NaN;return n>0&&n<1000?Math.round(n*1000):Math.round(n)}
+
+/* ---------- build the record in the Spore Recruiter format ---------- */
+function vqClean(){const out={};Object.keys(vqVal).forEach(c=>{if(!roleExp.some(r=>r.category===c))return;const o={};Object.entries(vqVal[c]).forEach(([k,v])=>{if(Array.isArray(v)?v.length:v)o[k]=v});if(Object.keys(o).length)out[c]=o});return out}
+function read(){
+  const refs=[];$$("#referMore .ref").forEach(r=>{const n=r.querySelector('[data-ref="name"]').value.trim(),p=digits(r.querySelector('[data-ref="phone"]').value);if(p.length===10)refs.push({name:n,phone:p})});
+  const phone=digits(byId("phone").value),same=byId("waSame").checked,alt=same?"":digits(byId("alt").value);
+  const hc=!byId("homeCard").classList.contains("hide"),on=id=>!byId(id).classList.contains("hide");
+  const cats=[...new Set(roleExp.map(r=>r.category).filter(Boolean))];
+  const langs=[...new Set(multiChips("languages").concat(multi.langTags))];
+  const sr={
+    name:byId("name").value.trim().replace(/\s+/g," "),phone,whatsapp:same?phone:alt,altPhone:alt,gender:single("gender"),age:byId("age").value?+byId("age").value:null,
+    email:byId("email").value.trim(),location:byId("loc").value.trim(),preferredLocations:multi.prefLocTags.slice(),relocate:byId("relocate").checked,overseas:byId("overseas").checked,passport:byId("overseas").checked?single("passport"):"",
+    role:roleExp[0]?roleExp[0].role:"",category:mainCat(),otherRoles:roleExp.slice(1).map(r=>r.role),roleExperience:roleExp.map(r=>({role:r.role,category:r.category,experience:r.experience})),skills:multi.skillTags.slice(),
+    native:byId("native").value.trim(),stay:single("stay"),shifts:multiChips("shifts"),timing:byId("timing").value.trim(),weeklyOff:single("weekoff"),customArrangement:multi.customTags.slice(),
+    ...(hc?{duties:multi.dutyTags.slice(),cookType:on("hcCook")?single("cookType"):"",cuisines:on("hcCook")?multi.cuisineTags.slice():[],patientTypes:on("hcPatient")?multi.patientTags.slice():[],
+      patientGender:on("hcPatient")?single("patientGender"):"",babyAge:on("hcBaby")?multiChips("babyAge"):[],expectedSalaryStay:parseSal(byId("salStay").value),expectedSalaryNonStay:parseSal(byId("salNon").value),
+      comfortWith:multi.comfortTags.slice(),documents:multiChips("docs")}:{}),
+    education:byId("edu").value.trim(),languages:langs,experience:byId("exp").value.trim(),company:byId("company").value.trim(),
+    currentSalary:parseSal(byId("curSal").value),expectedSalary:parseSal(byId("expSal").value),needsAccommodation:byId("accom").checked,availability:single("avail"),
+    source:REC?(single("source")||"WhatsApp"):"sporemanpower.com",via:REC?"":VIA.src,jobRef:REC?"":VIA.job,jobTitle:REC?"":VIA.title,recruiter:"",verticals:cats,extraVerticals:[],multiVertical:cats.length>1,travel:single("travel"),motherTongue:byId("mtongue").value.trim(),
+    addressLine:byId("addrLine").value.trim(),addrSince:single("addrSince"),stayWith:single("stayWith"),aadhaarSame:single("aadhaarSame"),aadhaarArea:/^Different/.test(single("aadhaarSame"))?byId("aadhaarArea").value.trim():"",addrProof:multiChips("addrProof"),
+    referredBy:byId("refBy").value.trim(),referWilling:single("referWilling"),referCount:single("referCount"),referRoles:multi.referRoleTags.slice(),referrals:/Yes|Already/.test(single("referWilling"))?refs:[],
+    subAgent:single("subAgent"),subType:single("subType"),subAreas:multi.subAreaTags.slice(),subCats:multiChips("subCats"),subSize:single("subSize"),subComm:single("subComm"),
+    vq:vqClean(),english:single("english"),hindi:single("hindi"),assets:multiChips("assets"),reasonForChange:multi.reasonTags.slice(),resume:single("resume"),
+    rating:0,tags:REC?[]:["Website"],stage:"New",status:"To call",consent:byId("consent").checked,notes:byId("notes").value.trim(),selfRegistered:!REC
+  };
+  return sr;
+}
+/* What goes to Mycelium: the usual registration fields (so the inbox works) + the full form */
+function payload(sr){
+  const m=MAP.srToMyc(sr);
+  const notes=sr.notes;
+  return{name:sr.name,phone:sr.phone,whatsapp:sr.altPhone||"",gender:sr.gender,age:sr.age,location:sr.location,hometown:sr.native,languages:sr.languages,role:sr.role,otherRoles:sr.otherRoles,
+    vertical:m.vertical||"",expYears:m.expYears==null?null:m.expYears,currentEmployer:sr.company,currentSalary:sr.currentSalary,expectedSalary:m.expectedSalary||null,availability:sr.availability,
+    qualification:sr.education,skillsList:sr.skills,preferredAreas:sr.preferredLocations.join(", "),shiftPref:sr.shifts.join(", "),jobType:m.jobType||[],documents:sr.documents||[],
+    referWilling:/Yes|Already/.test(sr.referWilling),referrals:sr.referrals,notes,consent:sr.consent,formLang:"en",email:sr.email,sr};
+}
+
+function onChange(){
+  const d=read();
+  const ph=byId("phoneHint");ph.className="hint "+(d.phone.length===10?(validPhone(d.phone)?"ok":"bad"):"");ph.textContent=byId("phone").value.trim()?(validPhone(d.phone)?"✓ Looks good":"Enter a 10-digit mobile number"):"";
+  $$("[data-sal]").forEach(h=>{const v=parseSal(byId(h.dataset.sal).value);h.className="hint "+(v===null?"":isNaN(v)?"bad":"ok");h.textContent=v===null?"":isNaN(v)?"Try 15000, 15k or 2.4L (per year)":"= "+money(v)+" per month"});
+  byId("alt").classList.toggle("hide",byId("waSame").checked);
+  byId("passportWrap").classList.toggle("hide",!byId("overseas").checked);
+  byId("aadhaarAreaWrap").classList.toggle("hide",!/^Different/.test(single("aadhaarSame")));
+  byId("referMore").classList.toggle("hide",!/Yes|Already/.test(single("referWilling")));
+  byId("subWrap").classList.toggle("hide",!/^(Yes|Interested)/.test(single("subAgent")));
+  const st=single("stay");byId("salStayWrap").classList.toggle("hide",st==="Non-stay (live-out)");byId("salNonWrap").classList.toggle("hide",st==="Stay (live-in)");
+  const need=[d.name.length>=2,validPhone(d.phone),!!d.location,!!d.role,d.consent];
+  const extra=[d.gender,d.age,d.languages.length,d.experience,d.expectedSalary||d.expectedSalaryStay||d.expectedSalaryNonStay,d.availability,d.education,d.skills.length,d.native,d.stay||d.shifts.length,d.travel];
+  const pct=Math.round((need.filter(Boolean).length*2+extra.filter(Boolean).length)/(need.length*2+extra.length)*100);
+  byId("progBar").style.width=pct+"%";byId("progTxt").textContent=need.every(Boolean)?"Ready to register — "+pct+"% complete":"Fill the fields marked *";
+  try{localStorage.setItem(DK,JSON.stringify({d,multi,roleExp,vqVal}))}catch(e){}
+}
+document.addEventListener("input",()=>{clearTimeout(window.__t);window.__t=setTimeout(onChange,150)});
+document.addEventListener("change",onChange);
+
+/* ---------- restore draft ---------- */
+try{const s=JSON.parse(localStorage.getItem(DK)||"null");if(s&&s.d&&(s.d.name||s.d.phone)){const d=s.d;
+  const put=(id,v)=>{if(v!=null&&v!=="")byId(id).value=v};
+  put("name",d.name);put("phone",d.phone);put("age",d.age);put("email",d.email);put("loc",d.location);put("native",d.native);put("addrLine",d.addressLine);put("aadhaarArea",d.aadhaarArea);
+  put("edu",d.education);put("mtongue",d.motherTongue);put("exp",d.experience);put("company",d.company);put("curSal",d.currentSalary);put("expSal",d.expectedSalary);
+  put("salStay",d.expectedSalaryStay);put("salNon",d.expectedSalaryNonStay);put("timing",d.timing);put("refBy",d.referredBy);put("notes",d.notes);
+  if(d.whatsapp&&d.whatsapp!==d.phone){byId("waSame").checked=false;put("alt",d.altPhone)}
+  byId("relocate").checked=!!d.relocate;byId("overseas").checked=!!d.overseas;byId("accom").checked=!!d.needsAccommodation;
+  [["gender","gender"],["travel","travel"],["passport","passport"],["addrSince","addrSince"],["stayWith","stayWith"],["aadhaarSame","aadhaarSame"],["english","english"],["hindi","hindi"],["avail","availability"],["resume","resume"],
+   ["stay","stay"],["weekoff","weeklyOff"],["cookType","cookType"],["patientGender","patientGender"],["referWilling","referWilling"],["referCount","referCount"],["subAgent","subAgent"],["subType","subType"],["subSize","subSize"],["subComm","subComm"]].forEach(([k,f])=>setSingle(k,d[f]||""));
+  setMulti("languages",d.languages);setMulti("addrProof",d.addrProof);setMulti("assets",d.assets);setMulti("shifts",d.shifts);setMulti("babyAge",d.babyAge);setMulti("docs",d.documents);setMulti("subCats",d.subCats);
+  Object.keys(multi).forEach(k=>{if(s.multi&&Array.isArray(s.multi[k])){multi[k]=s.multi[k];drawTags(k)}});
+  if(Array.isArray(s.roleExp))roleExp=s.roleExp;if(s.vqVal)Object.assign(vqVal,s.vqVal);drawRoles();
+}}catch(e){}
+if(REC){const cs=document.querySelector(".consent span");if(cs)cs.innerHTML='Candidate agreed on the call to us keeping their details for job matching (DPDP) <span class="req">*</span>';byId("consent").checked=true;byId("submitBtn").textContent="Save candidate";setSingle("source",(function(){try{return localStorage.getItem("spore_rec_src")||"WhatsApp"}catch(e){return"WhatsApp"}})())}
+onChange();
+
+/* ---------- submit ---------- */
+function waText(d,ref){
+  return["*Job registration — Spore Manpower*",ref?"Ref: "+ref:"","",`Name: ${d.name}`,`Mobile: ${d.phone}`,d.altPhone?`WhatsApp: ${d.altPhone}`:"",`Work: ${[d.role].concat(d.otherRoles).join(", ")}`,
+    `Area: ${d.location}`,d.experience?`Experience: ${d.experience}`:"",d.expectedSalary?`Expected salary: ${money(d.expectedSalary)}`:"",d.availability?`Can join: ${d.availability}`:"",
+    d.stay?`Stay: ${d.stay}`:"",d.languages.length?`Languages: ${d.languages.join(", ")}`:"",d.education?`Education: ${d.education}`:""].filter(x=>x!=="").join("\n");
+}
+function showDone(d,ref,saved){
+  byId("reg").style.display="none";byId("bar").style.display="none";
+  const wa=`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(waText(d,ref))}`;
+  byId("doneBox").style.display="block";
+  byId("doneBox").innerHTML=saved?`<div class="ok">✓</div><h2>You're registered!</h2><p>Thank you, ${esc(d.name.split(" ")[0])}. Our team will call you when a matching job comes up.</p><div class="refno">${esc(ref)}</div>
+    <div class="btns"><a class="btn wa" href="${wa}" target="_blank" rel="noopener" style="text-decoration:none">Also send on WhatsApp</a><button class="btn ghost" type="button" id="again">Register another person</button></div>`
+  :`<div class="ok" style="background:#fff3e0;color:#b7791f">!</div><h2>Almost done</h2><p>We couldn't save your form right now. Please send your details on WhatsApp — it's already written for you.</p>
+    <div class="btns"><a class="btn wa" href="${wa}" target="_blank" rel="noopener" style="text-decoration:none">Send on WhatsApp</a><button class="btn ghost" type="button" id="retry">Try again</button></div>`;
+  const ag=byId("again");if(ag)ag.onclick=()=>{try{localStorage.removeItem(DK)}catch(e){}location.reload()};
+  const rt=byId("retry");if(rt)rt.onclick=()=>{byId("doneBox").style.display="none";byId("reg").style.display="block";byId("bar").style.display="block"};
+  window.scrollTo(0,0);
+}
+function btn0(){const b=byId("submitBtn");b.disabled=true;b.textContent="Saving…"}
+/* ---- a call started in Mycelium: put the caller's number (and what the job portal showed) into this form ---- */
+let callTyped=false;
+if(REC){
+  document.addEventListener("input",e=>{if(e.isTrusted)callTyped=true},true);
+  document.addEventListener("click",e=>{if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest(".chip"))callTyped=true},true);
+  const d10=v=>{let d=String(v||"").replace(/\D/g,"");if(d.length===12&&d.slice(0,2)==="91")d=d.slice(2);if(d.length===11&&d[0]==="0")d=d.slice(1);return d};
+  const callFill=m=>{
+    const ph=d10(m.phone),f=m.fields||{},done=byId("doneBox"),phEl=byId("phone");if((ph&&ph.length!==10)||(!ph&&!f.name)||!phEl)return;
+    const again=()=>{try{sessionStorage.setItem("spore_call_fill",JSON.stringify(m))}catch(x){}location.reload()};
+    if(done&&done.style.display&&done.style.display!=="none")return again();           // the "Saved" screen is showing: start a fresh form
+    const cur=d10(phEl.value);
+    if(cur&&cur!==ph){if(callTyped){const box=byId("topErr");if(box){box.style.display="block";box.textContent="You are now on a call with "+ph+", but this form still has unsaved details for "+cur+". Save it first, then the new caller's details will come in."}parent.postMessage({type:"spore-form-filled",ok:false,busy:true,phone:ph},location.origin);return}
+      try{localStorage.removeItem(DK)}catch(x){}return again()}                        // details that only came in automatically make way for the next person
+    const put=(id,v)=>{const el=byId(id);if(!el||v==null||v===""||String(el.value||"").trim())return;el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));el.dispatchEvent(new Event("blur",{bubbles:true}))};
+    put("phone",ph);put("name",f.name);put("age",f.age);put("loc",f.location);put("edu",f.qualification);put("company",f.currentEmployer);if(f.role&&!roleExp.length&&!String(byId("role").value||"").trim()){addRole(String(f.role).slice(0,60));try{onChange()}catch(x){}}
+    put("expSal",f.expectedSalary);put("curSal",f.currentSalary);if(f.expYears!=null&&f.expYears!=="")put("exp",Number(f.expYears)===0?"Fresher":Number(f.expYears)<1?Math.round(Number(f.expYears)*12)+" months":f.expYears+(Number(f.expYears)===1?" year":" years"));
+    if(f.gender&&!document.querySelector('[data-single="gender"] .chip.on'))setSingle("gender",f.gender);
+    if(m.source&&document.querySelector('[data-single="source"] .chip[data-v="'+String(m.source).replace(/"/g,"")+'"]'))setSingle("source",m.source);
+    document.querySelectorAll(".ta-list,.sugg").forEach(x=>{x.style.display="none"});
+    callTyped=false;try{window.scrollTo(0,0)}catch(x){}parent.postMessage({type:"spore-form-filled",ok:true,phone:ph},location.origin)};
+  window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.type==="spore-form-fill")callFill(e.data)});
+  /* AI call capture: values heard on the call come in as yellow drafts. Only empty fields are filled; each draft must be
+     confirmed (✓) or corrected before the form can be saved; red = the AI was not sure. The phone number is never taken from speech. */
+  const aiCss=document.createElement("style");aiCss.textContent=".aiDraft{background:#fff7d6!important;outline:2px solid #e8b400;outline-offset:1px}.aiDraft.aiLow{background:#ffecec!important;outline-color:#d33}.aiTag{display:inline-flex;gap:6px;align-items:center;margin:4px 0 0;font:12px/1.3 system-ui,sans-serif;color:#7a5210}.aiTag.low{color:#b3261e}.aiTag button{border:1px solid currentColor;background:#fff;color:inherit;border-radius:8px;padding:1px 8px;cursor:pointer;font:inherit}";document.head.appendChild(aiCss);
+  const aiDone=el=>{if(!el)return;el.classList.remove("aiDraft","aiLow");const t=el.__aiTag;if(t){t.remove();el.__aiTag=null}};
+  const aiMark=(el,f,label)=>{if(!el)return;el.classList.add("aiDraft");if(!f.sure)el.classList.add("aiLow");const t=document.createElement("div");t.className="aiTag"+(f.sure?"":" low");
+    t.innerHTML="<span></span><button type=button>✓ Correct</button>";t.firstChild.textContent=f.sure?"✨ AI heard this — check it":"✨ AI not sure"+(f.heard?" (sounded like “"+f.heard+"”)":"")+" — check "+label;
+    t.querySelector("button").addEventListener("click",ev=>{ev.preventDefault();aiDone(el)});el.__aiTag=t;el.insertAdjacentElement("afterend",t)};
+  document.addEventListener("input",e=>{if(!e.isTrusted)return;const el=e.target&&e.target.closest&&e.target.closest(".aiDraft");if(el)aiDone(el)},true);
+  document.addEventListener("click",e=>{if(!e.isTrusted||!e.target.closest)return;const g=e.target.closest(".chips.aiDraft");if(g&&e.target.closest(".chip"))aiDone(g);const rr=e.target.closest("#roleRows.aiDraft");if(rr&&e.target.closest("button,input,select,.chip"))aiDone(rr)},true);
+  byId("submitBtn").addEventListener("click",e=>{const left=[...document.querySelectorAll(".aiDraft")];if(!left.length)return;e.preventDefault();e.stopImmediatePropagation();
+    const box=byId("topErr");if(box){box.style.display="block";box.textContent="Check the "+left.length+" yellow AI field"+(left.length>1?"s":"")+": press ✓ Correct, or change the value. Then press Save again."}try{left[0].scrollIntoView({block:"center"})}catch(x){}},true);
+  const aiFill=m=>{const ph=d10(m.phone),phEl=byId("phone"),F=m.fields||{};let n=0;if(ph.length!==10||!phEl)return;
+    const cur=d10(phEl.value);if(cur&&cur!==ph){parent.postMessage({type:"spore-form-ai-done",phone:ph,busy:true},location.origin);return}
+    if(!cur){phEl.value=ph;phEl.dispatchEvent(new Event("input",{bubbles:true}));phEl.dispatchEvent(new Event("blur",{bubbles:true}))} // from the dialled number, never from speech
+    const ok=v=>v!=null&&v!==""&&/^[A-Za-z0-9 .,'&()\/+-]+$/.test(String(v));
+    const put=(id,f,label,fmt)=>{const el=byId(id);if(!el||!f||!ok(f.v)||String(el.value||"").trim())return;el.value=fmt?fmt(f.v):f.v;["input","change","blur"].forEach(t=>el.dispatchEvent(new Event(t,{bubbles:true})));document.querySelectorAll(".ta-list,.sugg").forEach(x=>{x.style.display="none"});aiMark(el,f,label);n++};
+    put("name",F.name,"the spelling of the name");put("loc",F.location,"the area");
+    if(F.role&&ok(F.role.v)&&!roleExp.length&&!String(byId("role").value||"").trim()){addRole(F.role.v);try{onChange()}catch(x){}const rr=byId("roleRows");if(rr){aiMark(rr,F.role,"the work");n++}}
+    put("exp",F.expYears,"the experience",v=>Number(v)===0?"Fresher":Number(v)<1?Math.round(Number(v)*12)+" months":v+(Number(v)===1?" year":" years"));
+    put("curSal",F.currentSalary,"the current salary");put("expSal",F.expectedSalary,"the expected salary");
+    if(F.notice&&!document.querySelector('[data-single="avail"] .chip.on')){const g=document.querySelector('[data-single="avail"]');if(g&&g.querySelector('.chip[data-v="'+String(F.notice.v).replace(/"/g,"")+'"]')){setSingle("avail",F.notice.v);aiMark(g,F.notice,"when they can join");n++}}
+    if(F.languages&&Array.isArray(F.languages.v)){const g=document.querySelector('[data-multi="languages"]'),on=[...document.querySelectorAll('[data-multi="languages"] .chip.on')].map(x=>x.dataset.v),add=F.languages.v.filter(l=>!on.includes(l)&&g&&g.querySelector('.chip[data-v="'+l+'"]'));if(add.length){setMulti("languages",on.concat(add));aiMark(g,F.languages,"the languages");n++}}
+    if(m.summary){const box=byId("topErr");if(box){box.style.display="block";box.style.background="#fff7d6";box.style.color="#5a4300";box.textContent="✨ From the call: "+m.summary+(F.vertical?" · Type of work: "+(F.vertical.v==="home"?"home care":"company / business"):"")}}
+    try{window.scrollTo(0,0)}catch(x){}parent.postMessage({type:"spore-form-ai-done",phone:ph,n},location.origin)};
+  window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.type==="spore-form-ai")aiFill(e.data)});
+  window.addEventListener("load",()=>{let p=null;try{p=JSON.parse(sessionStorage.getItem("spore_call_fill")||"null");sessionStorage.removeItem("spore_call_fill")}catch(x){}if(p)setTimeout(()=>callFill(p),250);try{parent.postMessage({type:"spore-form-ready"},location.origin)}catch(x){}});
+}
+window.addEventListener("message",e=>{
+  if(e.origin!==location.origin||!e.data||e.data.type!=="spore-form-result")return;
+  const b=byId("submitBtn");b.disabled=false;b.textContent="Save candidate";
+  if(!e.data.ok){const box=byId("topErr");box.style.display="block";box.textContent=e.data.msg||"Could not save";return}
+  try{localStorage.removeItem(DK)}catch(x){}
+  byId("reg").style.display="none";byId("bar").style.display="none";const db=byId("doneBox");db.style.display="block";
+  db.innerHTML=`<div class="ok">✓</div><h2>${e.data.mode==="merged"?"Updated existing profile":"Saved"}</h2><p>${esc(e.data.name||"")}${e.data.mode==="merged"?" was already in the database — new details were added.":" is now in your candidate list."}</p><div class="btns"><button class="btn" type="button" id="nextOne">Next candidate →</button><button class="btn ghost" type="button" id="openIt">Open profile</button></div>`;
+  byId("nextOne").onclick=()=>location.reload();byId("openIt").onclick=()=>parent.postMessage({type:"spore-form-open",id:e.data.id},location.origin);window.scrollTo(0,0);
+});
+async function submit(){
+  const d=read();const errs=[];
+  const mark=(id,bad)=>{const el=byId(id);if(el)el.classList.toggle("err",bad);if(bad)errs.push(el)};
+  mark("name",d.name.length<2);mark("phone",!validPhone(d.phone));mark("loc",!d.location);mark("role",!d.role);
+  if(!byId("waSame").checked)mark("alt",d.altPhone.length!==10);
+  ["curSal","expSal","salStay","salNon"].forEach(id=>{const v=parseSal(byId(id).value);if(v!==null&&isNaN(v))mark(id,true)});
+  const box=byId("topErr");
+  if(errs.length||!d.consent){box.style.display="block";box.textContent=errs.length?"Please fill the fields marked in red.":"Please tick the agreement at the bottom to register.";(errs[0]||byId("consent")).scrollIntoView({behavior:"smooth",block:"center"});return}
+  box.style.display="none";
+  if(REC){try{localStorage.setItem("spore_rec_src",d.source)}catch(e){}btn0();parent.postMessage({type:"spore-form-save",payload:payload(d),name:d.name},location.origin);return}
+  if(byId("website").value){showDone(d,"SPR-000000",true);return}
+  const btn=byId("submitBtn");btn.disabled=true;btn.textContent="Saving…";
+  try{
+    if(!CFG.supabaseUrl||!CFG.supabaseKey||/YOUR-PROJECT/.test(CFG.supabaseUrl))throw new Error("not_configured");
+    const headers={"Content-Type":"application/json",apikey:CFG.supabaseKey};if(/^eyJ/.test(CFG.supabaseKey))headers.Authorization="Bearer "+CFG.supabaseKey;
+    const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);
+    const r=await fetch(CFG.supabaseUrl.replace(/\/+$/,"")+"/rest/v1/rpc/submit_registration",{method:"POST",headers,body:JSON.stringify({p:payload(d)}),signal:ctl.signal});
+    clearTimeout(tm);
+    const body=await r.json().catch(()=>null);
+    if(!r.ok){const m=String(body&&body.message||"");
+      if(/too_many/.test(m)){box.style.display="block";box.textContent="This number is already registered today. Our team will contact you soon.";return}
+      if(/invalid_phone/.test(m)){mark("phone",true);box.style.display="block";box.textContent="Please check the mobile number.";return}
+      throw new Error(m||"failed")}
+    try{localStorage.removeItem(DK)}catch(e){}
+    showDone(d,String(body),true);
+  }catch(e){showDone(d,"",false)}
+  finally{btn.disabled=false;btn.textContent="Register"}
+}
+byId("submitBtn").addEventListener("click",submit);
+})();
+</script>
+</body>
+</html>

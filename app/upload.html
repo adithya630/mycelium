@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16244a">
+<title>Upload your documents · Spore Manpower</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6fa;color:#111827;font-size:15px;line-height:1.45}
+header{background:#16244a;color:#fff;padding:18px 18px 22px}
+header b{font-size:17px;letter-spacing:.04em}
+header p{margin:6px 0 0;color:#c9d3ea;font-size:14px}
+main{max-width:520px;margin:-10px auto 30px;padding:0 14px}
+.card{background:#fff;border:1px solid #dde3ec;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px -4px rgba(17,24,39,.12)}
+.slot{display:flex;gap:12px;align-items:center}
+.thumb{width:64px;height:64px;border-radius:10px;background:#eef1f6;flex:none;display:grid;place-items:center;font-size:26px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.slot .t{flex:1;min-width:0}
+.slot .t b{display:block}
+.slot .t small{color:#4b5563}
+.btn{display:inline-block;border:0;border-radius:10px;padding:10px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;background:#16244a;color:#fff}
+.btn.ghost{background:#fff;color:#16244a;border:1px solid #cfd8e6}
+.ok{color:#15803d;font-weight:600}
+.err{color:#b91c1c}
+.note{font-size:13px;color:#4b5563}
+input[type=file]{display:none}
+.done{text-align:center;padding:26px 16px}
+.done .big{font-size:44px}
+</style>
+</head>
+<body>
+<header><b>SPORE MANPOWER</b><p id="hi">Loading…</p></header>
+<main id="m"><div class="card">Please wait…</div></main>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+const CFG=window.MYCELIUM_CONFIG||{};
+const t=new URLSearchParams(location.search).get("t")||"";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SLOTS=[
+  {k:"Photo",kind:"Photo",ic:"🙂",t:"Your photo",ta:"உங்கள் புகைப்படம்",n:"A clear face photo, plain background"},
+  {k:"AadhaarF",kind:"Aadhaar",ic:"🪪",t:"Aadhaar — front",ta:"ஆதார் — முன் பக்கம்",n:"All four corners visible"},
+  {k:"AadhaarB",kind:"Aadhaar",ic:"🪪",t:"Aadhaar — back",ta:"ஆதார் — பின் பக்கம்",n:"Address side"},
+  {k:"Resume",kind:"Resume",ic:"📄",t:"Resume / certificate (optional)",ta:"பயோடேட்டா / சான்றிதழ் (விருப்பம்)",n:"Photo or PDF"}
+];
+const state={};
+if(!/^[a-z0-9]{24,64}$/.test(t)){fail("This link is not complete. Please open the full link from WhatsApp again.");return}
+if(!window.supabase||!CFG.supabaseUrl){fail("Please check your internet and open the link again.");return}
+const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"myc-upl"}});
+function fail(msg){$("#hi").textContent="Document upload";$("#m").innerHTML=`<div class="card"><b class="err">${esc(msg)}</b><p class="note">Need help? Reply to the WhatsApp message you got from Spore Manpower.</p></div>`}
+async function start(){
+  let r;try{r=await sb.rpc("upl_check",{t})}catch(e){fail("Could not connect. Please check your internet and try again.");return}
+  const d=r&&r.data;if(r.error||!d){fail("Could not connect. Please check your internet and try again.");return}
+  if(!d.ok){fail(d.why==="expired"?"This link has expired. Please ask Spore Manpower to send a new one.":"This link is not valid. Please ask Spore Manpower to send a new one.");return}
+  $("#hi").innerHTML=`Hello ${esc(d.name||"")} 👋 Please upload your documents here. <br>வணக்கம்! உங்கள் ஆவணங்களை இங்கே பதிவேற்றவும்.`;
+  const have=new Set(d.have||[]);
+  $("#m").innerHTML=SLOTS.map(s=>`<div class="card slot" id="s_${s.k}"><div class="thumb">${s.ic}</div><div class="t"><b>${esc(s.t)}</b><small>${esc(s.ta)}</small><div class="note">${esc(s.n)}</div><div class="st note" id="st_${s.k}">${have.has(s.kind)&&s.k!=="AadhaarB"?'<span class="ok">✓ Already received — you can send a new one</span>':""}</div></div>
+    <label class="btn" for="f_${s.k}">Choose</label><input type="file" id="f_${s.k}" accept="image/*,application/pdf"></div>`).join("")+
+    `<div class="card note">🔒 Your Aadhaar is stored privately and seen only by Spore Manpower's office. It is used only for your job application.<br>உங்கள் ஆதார் பாதுகாப்பாக வைக்கப்படும்.</div><div id="fin"></div>`;
+  SLOTS.forEach(s=>{$("#f_"+s.k).addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)send(s,f);e.target.value=""})});
+}
+// phone photos are big: make them a clear 1600px JPEG before sending
+function shrink(f){return new Promise(ok=>{if(!/^image\/(jpe?g|png|webp|heic|heif)$/i.test(f.type)||f.size<700*1024){ok(f);return}
+  const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b&&b.size<f.size?new File([b],(f.name||"photo").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"}):f),"image/jpeg",.85)};
+  im.onerror=()=>{URL.revokeObjectURL(u);ok(f)};im.src=u})}
+async function send(s,f0){const st=$("#st_"+s.k),th=$("#s_"+s.k+" .thumb");
+  if(!/^(image\/|application\/pdf)/.test(f0.type||"")){st.innerHTML='<span class="err">Please choose a photo or a PDF.</span>';return}
+  st.textContent="Uploading…";
+  try{const f=await shrink(f0);if(f.size>15*1048576)throw new Error("big");
+    const ext=f.type==="application/pdf"?".pdf":f.type==="image/png"?".png":".jpg";
+    const a=new Uint8Array(8);crypto.getRandomValues(a);const p="upl/"+t+"/"+s.k.toLowerCase()+"-"+[...a].map(x=>x.toString(16).padStart(2,"0")).join("")+ext;
+    const up=await sb.storage.from("drive").upload(p,f,{contentType:f.type||"application/octet-stream",upsert:false});if(up.error)throw up.error;
+    const r=await sb.rpc("upl_done",{t,p,kind:s.kind,mime:f.type||"",sz:f.size,fname:s.t+ext});if(r.error||!r.data||!r.data.ok)throw new Error((r.data&&r.data.why)||"save");
+    state[s.k]=1;st.innerHTML='<span class="ok">✓ Received — நன்றி!</span>';
+    if(/^image\//.test(f.type)){th.innerHTML="";const im=document.createElement("img");im.src=URL.createObjectURL(f);th.appendChild(im)}else th.textContent="✅";
+    if(state.Photo&&state.AadhaarF&&state.AadhaarB)$("#fin").innerHTML='<div class="card done"><div class="big">🎉</div><b>Thank you! All documents received.</b><p class="note">You can close this page. Spore Manpower will contact you soon.<br>நன்றி! நாங்கள் விரைவில் தொடர்பு கொள்வோம்.</p></div>';
+  }catch(e){const m=String(e&&e.message||e);st.innerHTML='<span class="err">'+(m==="big"?"This file is too big (over 15 MB).":/expired/.test(m)?"This link has expired. Ask for a new one.":"Could not upload. Check your internet and press Choose again.")+"</span>"}}
+start();
+})();
+</script>
+</body>
+</html>

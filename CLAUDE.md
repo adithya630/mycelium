@@ -1,0 +1,57 @@
+# Mycelium — Spore Manpower ATS + CRM
+
+Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simple step at a time, do the work yourself, don't ask for permission repeatedly, avoid repeated changes/confusion. Recruiters (first: Aarthi D) work from a monitored laptop; the company mobile stays locked.
+
+## What is where
+| Path | What |
+|---|---|
+| `app/` | The whole web app (static). Deployed as-is to Cloudflare Worker **fancy-wood-0fa0** → https://fancy-wood-0fa0.adithya-42a.workers.dev |
+| `app/index.html` | Single-file SPA (~6,300 lines, one big IIFE script). Everything lives here. |
+| `app/register.html` | The "Spore form" (candidate intake). Public self-registration AND, with `?rec=1`, the recruiter form inside Mycelium (iframe `#sporeFrame`, route `#sporeform`). |
+| `app/upload.html` | Candidate upload page (photo/Aadhaar/resume) via token link → Supabase RPCs `upl_check`/`upl_done`, storage bucket `drive`, folder `upl/<token>/`. |
+| `app/privacy.html` | Privacy policy for the Chrome Web Store listing. |
+| `app/sw.js` | Service worker. **Bump `VERSION` on every release** (currently `mycelium-v51`). |
+| `app/vendor/plivo.js` | Plivo browser SDK (patched: ring/ringback/connect tones point to `/vendor/soft-*.mp3` — nature sounds). Loaded as `vendor/plivo.js?v=soft4`; bump the query when changing it (cached 7 days via `_headers`). |
+| `app/config.js` | Supabase URL + anon key + `lineUrl`. Must stay. For local tests use an empty copy. |
+| `app/addon/mycelium-call-button.zip` | Chrome add-on served to recruiters from the Set up page. Rebuild from `addon-src/` when the add-on changes (zip must contain a top folder `Mycelium-Call-Button/`). |
+| `addon-src/Mycelium-Call-Button/` | Chrome add-on source, v1.8.1 (MV3): `page.js` on all sites (📞 call + ➕ Form buttons next to Indian mobiles, card capture), `mycelium.js` on the Mycelium tab (dials, parses the card → `myc-call-capture` / `myc-capture-add` postMessages), `background.js`. Web Store listing text was prepared; publish as Unlisted (owner must pay US$5 and upload). |
+| `worker/spore-cloud-line-worker.js` | Voice server for the Spore line (Cloudflare Worker **spore-cloud-line**, Plivo). This newer version (recording notice + AI endpoints) is **not yet deployed**; the live one is older. |
+| `supabase/` | SQL run so far in the Supabase SQL editor (project `fkcvjwmpkotoxhhmxyjh`). Files 5–9 (requirements, enquiries, callevents, drive, etc.) were lost — dump the live schema from Supabase before changing the DB. |
+
+## Infrastructure
+- Supabase project `fkcvjwmpkotoxhhmxyjh` (RLS, `has_perm`, `role_perms`, vault table + `vault_split()` trigger hiding client contacts/fees from recruiters, `submit_registration`, `submit_call`, upload-link RPCs, backups tables).
+- Cloudflare account `42a52b0ee347a1e10e9753f5e6ab3a0b`. Deploy = upload the `app` folder on the fancy-wood-0fa0 "Upload" page, then Deploy; users press Ctrl+Shift+R. (Wrangler is fine too if the owner sets it up.)
+- Plivo number **+91 80 6553 9005** ("Spore line"), WebRTC in the browser.
+- Company mobile **9176098777**: WhatsApp Business (linked to recruiter laptops via WhatsApp Business desktop) and, when admin chooses it, outgoing calls via Windows Phone Link (setting `settings.main.recDial = "phonelink"`). The Mycelium Android app (WebView wrapper with `window.APP` bridge) logs that phone's calls and attaches the phone recorder's recordings.
+- Public website sporemanpower.com is a **Wix headless** site; its `register.html` saves to Wix collection `CandidateRegistrations` and is **not** connected to Mycelium yet (owner was asked to approve connecting it to `submit_registration`).
+
+## How index.html is built (read before editing)
+- Features are added as **numbered blocks** appended just before the line `if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT(`.
+- Blocks override earlier behaviour by **reassigning function declarations** (`lnEnd=function(){…}`, `allowed=…`, `drSection=…`, `actCard=…`, `VIEWS.x.body=…`). Always wrap: `{const _x=fn;fn=function(){…_x.apply(this,arguments)…}}`.
+- Click actions: `data-act="name"` → `ACT.name(el)`. Each block exports an object (e.g. `V49_ACTS`) that must be added to the merge line `Object.assign(ACT, …, V48_ACTS, V49_ACTS);themeApply()…`. Note: ACT entries captured by reference don't see later reassignments — that's why `V38F_ACTS.lnDispoSave=()=>lnDispoSave()` exists.
+- Data: `list(coll)`, `D().coll[id]`, `put(coll,id,obj)`, `patch(coll,id,changes)`, `remove(coll,id)`, `log(text,refs)`. Collections: candidates, jobs, clients, apps, tasks, activity, templates, settings, registrations, requirements, enquiries, callevents, files, vault.
+- Roles: `S.admin`, `S.role` ("recruiter" etc.), `can(perm)`, `allowed(route)`. Recruiter menu is limited to `REC_NAV` (My day, Spore form, Calls, Candidates, Interviews, Requirements, Tasks); Set up page hidden from recruiters but reachable at `#setup`.
+- After every edit: extract the largest `<script>` and run `node --check`; check there are no duplicate top-level function names.
+- Test locally: copy `app/` to a temp folder, empty `config.js`, serve with `python3 -m http.server`, click "demo mode", load sample data, and drive it with Playwright. Expose internals for tests by injecting `window.__T={…}` right after the ACT merge line (test copy only).
+
+## Recent feature blocks (newest last)
+- v36/37: Spore line ring keeps ringing fix (`lnQuiet`, 1-second watchdog).
+- v38: WhatsApp buttons open WhatsApp Business desktop (`whatsapp://send`, or WhatsApp Web per laptop); WhatsApp note bar; drop box on profiles; recruiters: masked numbers (MutationObserver), no copy/CSV; Phone Link vs Spore line enforced by admin setting `recDial`; laptop/phone call de-duplication (`plTwins`).
+- v38d: motivation (voice line while dialling, morning message, milestone cheers, 2-min focus talk) via speechSynthesis.
+- v38e/f: portal details auto-saved during a call (`capSave`, card `#capCard`, "Take full details" opens the Spore form prefilled); new call replaces previous person in the Spore form; call quality from Plivo `mediaMetrics` + noise reduction; registration link sent on WhatsApp after each connected call (`regSend`, setting `regAuto`); after-call note optional with quick chips.
+- v48: Today's calls list (`tdList`), Shortlist for client (PDF/WhatsApp, no phone numbers), call reviews on Calls page, scorecard columns, weekly automatic backup download.
+- v49/50: recruiter workspace — short menu, "My day" home (call target `callTarget`, call-now list, live requirements, profiles to complete).
+
+## Open items
+1. Fine-tune portal card parsing (`parseCard` in `addon-src/.../mycelium.js`) on real WorkIndia / Job Hai / Apna / Naukri pages.
+2. Connect sporemanpower.com/register.html to Mycelium (`submit_registration`) — needs owner's go (live website).
+3. Publish the add-on on the Chrome Web Store (unlisted), then replace the Load-unpacked steps on the Set up page with an "Add to Chrome" link.
+4. Deploy `worker/spore-cloud-line-worker.js` (recording notice, AI endpoints) + speech-to-text key (Soniox/Sarvam) for AI call notes.
+5. Official WhatsApp Business API for fully automatic messages (Meta verification, paid).
+6. Android app rebuild (original source/keystore lost; possible keystore in the owner's "signing-key-KEEP-SAFE" folder).
+7. Owner noticed a "ChatGPT started debugging this browser" banner on the recruiter laptop — advised to cancel/remove it.
+
+## Rules
+- Never touch the archived Mycelium CRM / Spore Workforce OS planning docs unless asked. Keep Spore Manpower and Sri Sai Baba data rules as the owner set them (SSB data is treated as Spore data inside Mycelium).
+- Recruiters must never see client phone numbers or fees (enforced in the DB vault, not just the UI).
+- Ask before production database changes; give the owner a ready SQL file and the Supabase SQL-editor link instead.

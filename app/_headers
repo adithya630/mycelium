@@ -1,0 +1,44 @@
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://*.supabase.co https://cdn.plivo.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://spore-cloud-line.adithya-42a.workers.dev https://*.plivo.com wss://*.plivo.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'
+
+/index.html
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/config.js
+  Cache-Control: no-cache
+
+/register.html
+  Cache-Control: no-cache
+
+/taxonomy.js
+  Cache-Control: no-cache
+
+/sr-data.js
+  Cache-Control: no-cache
+
+/spore-map.js
+  Cache-Control: no-cache
+
+/vendor/plivo.js
+  Cache-Control: public, max-age=604800
+
+/Mycelium.apk
+  Content-Type: application/vnd.android.package-archive
+  Cache-Control: no-cache
+
+/upload.html
+  Cache-Control: no-cache
+
+/addon/*
+  Cache-Control: no-cache
