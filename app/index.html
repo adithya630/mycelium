@@ -900,7 +900,7 @@ function renderChrome(){
   const cnt={enquiries:enqNew().length,registrations:S.admin?regNew().length:0,candidates:list("candidates").length,jobs:list("jobs").filter(j=>j.status==="Open").length,tasks:list("tasks").filter(t=>!t.done&&t.due&&t.due<=today()&&t.kind!=="meeting").length,schedule:list("tasks").filter(t=>t.kind==="meeting"&&!t.done&&t.due===today()).length,interviews:list("apps").filter(a=>a.interview&&a.interview.status==="Scheduled"&&a.interview.date===today()).length};
   const wb=$("#whoBox");if(wb){const h=store.mode==="sb"?`<div style="display:flex;align-items:center;gap:8px">${av(S.me,30)}<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.me)}</b><span style="opacity:.7">${S.admin?"Admin":"Recruiter"}</span></div></div><div style="display:flex;gap:6px;margin-top:8px"><button class="wbtn" data-act="accountDialog">Account</button>${S.admin?'<button class="wbtn" data-act="teamDialog">Team</button>':""}<button class="wbtn" data-act="signOut">Sign out</button></div>`:store.mode==="local"?"Demo mode · data stays in this browser":"";if(wb.dataset.h!==h){wb.dataset.h=h;wb.innerHTML=h}}
   $("#nav").innerHTML=ROUTES.filter(r=>allowed(r[0])).map(r=>`<a href="#${r[0]}" class="${S.route===r[0]?"on":""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${r[2]}</svg>${r[1]}${cnt[r[0]]?`<span class="cnt">${cnt[r[0]]}</span>`:""}</a>`).join("");
-  $("#bottomnav").innerHTML=ROUTES.filter(r=>["dashboard","entry","sporeform","candidates"].includes(r[0])&&allowed(r[0])).map(r=>`<a href="#${r[0]}" class="${S.route===r[0]?"on":""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${r[2]}</svg>${r[1]}</a>`).join("")+`<a href="#" data-act="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</a>`;
+  $("#bottomnav").innerHTML=((store.mode==="sb"&&!S.admin&&S.role==="recruiter")?["dashboard","calls","candidates","requirements"]:["dashboard","entry","sporeform","candidates"]).map(k=>ROUTES.find(r=>r[0]===k)).filter(r=>r&&allowed(r[0])).map(r=>`<a href="#${r[0]}" class="${S.route===r[0]?"on":""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${r[2]}</svg>${r[1]}</a>`).join("")+`<a href="#" data-act="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</a>`;
   $("#wsbox").style.display="none";$("#wsM").style.display="none";
   $("#wsbox").innerHTML=Object.keys(WS).map(k=>`<button data-act="ws" data-id="${k}" class="${S.ws===k?"on":""}">${WS[k].short}</button>`).join("");
   $("#wsM").innerHTML=Object.keys(WS).map(k=>`<option value="${k}" ${S.ws===k?"selected":""}>${WS[k].short}</option>`).join("");
@@ -5605,6 +5605,48 @@ const V49_ACTS={
   mdFull:el=>{const c=cand(el.dataset.id);if(!c)return;const f={};CAP_KEYS.forEach(([k])=>{if(c[k]!=null&&c[k]!=="")f[k]=c[k]});S.capFill={phone:digits(c.phone),fields:f,source:c.source||"",at:now()};location.hash="#sporeform";setTimeout(()=>lcSend(0),350)},
   mdTargetSet:()=>{if(!S.admin)return;const v=Math.max(5,Math.min(300,Number(($("#mdTarget")||{}).value)||60));put("settings","main",Object.assign({},mainSet(),{callTarget:v}));toast("Daily call target: "+v)}
 };
+/* ===== v51 · UI/UX: one calling stack, quick-filter candidate list with row actions, mobile layout ===== */
+/* 1. everything about the current call sits in one column above the call bar (no overlaps) */
+{const st=document.createElement("style");st.textContent=`#capCard{top:auto!important}
+#lnQ_{right:16px!important}
+@media (max-width:760px){#capCard{left:8px!important;right:8px!important;width:auto!important}#waBar{left:8px!important;right:8px!important;max-width:none!important}#lnBar{left:8px!important;right:8px!important}
+ .btn{min-height:38px}.btn.sm{min-height:34px}#view{padding:14px 12px 110px!important}.toolbar{flex-wrap:wrap}.toolbar>*{flex:1 1 140px}
+ table.tbl .mh{display:none}.qa{opacity:1!important}}
+.qa{white-space:nowrap;text-align:right;opacity:0;transition:opacity .12s}tr:hover .qa,tr:focus-within .qa{opacity:1}
+.qa .btn{padding:3px 8px;margin-left:4px}
+.qchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.qchips .chip{cursor:pointer}.qchips .chip .ct{opacity:.65;margin-left:4px;font-size:11px}`;document.head.appendChild(st)}
+function stackCall(){try{const bar=$("#lnBar"),vh=window.innerHeight;let bottom=16;
+  if(bar&&bar.offsetParent!==null&&bar.getBoundingClientRect().height>0){const r=bar.getBoundingClientRect();bottom=Math.max(16,vh-r.top+10)}
+  const nav=$("#bottomnav");const navH=nav&&getComputedStyle(nav).display!=="none"?nav.offsetHeight:0;bottom=Math.max(bottom,navH+12);
+  const q=$("#lnQ_");if(q){q.style.bottom=bottom+"px";bottom+=q.offsetHeight+8}
+  const c=$("#capCard");if(c){c.style.bottom=bottom+"px";c.style.maxHeight=Math.max(160,vh-bottom-90)+"px";c.style.overflow="auto"}
+  const w=$("#waBar");if(w)w.style.bottom=(window.innerWidth<=760?(c?bottom+c.offsetHeight+8:bottom):Math.max(16,navH+12))+"px"}catch(e){}}
+setInterval(stackCall,400);window.addEventListener("resize",stackCall);
+/* 3. candidate list: quick filters + row actions; recruiters get a tidy toolbar */
+const QF=[["","All"],["today","Called today"],["int","Interested"],["fu","Follow-up due"],["new","New this week"],["nr","Not reachable"],["inc","Needs details"]];
+function qfIndex(){const t0=new Date(today()+"T00:00").getTime(),last={},calledToday=new Set();
+  list("callevents").forEach(e=>{const p=digits(e.phone);if(!p)return;if((e.at||0)>=t0&&e.dir!=="missed")calledToday.add(p);if(!last[p]||(e.at||0)>(last[p].at||0))last[p]=e});
+  const fu=new Set(list("tasks").filter(t=>!t.done&&t.candidateId&&t.due&&t.due<=today()).map(t=>t.candidateId));return{calledToday,last,fu}}
+function qfTest(k,c,I){const p=digits(c.phone),l=I.last[p];switch(k){
+  case"today":return I.calledToday.has(p);case"int":return!!l&&/interest|details taken/i.test(l.outcome||"");case"fu":return I.fu.has(c.id);
+  case"new":return(c.createdAt||0)>now()-7*DAY;case"nr":return!!l&&(/no answer|not reach|switched off|busy/i.test(l.outcome||"")||(l.dir==="missed"));
+  case"inc":return["location","role","expYears","expectedSalary","age"].filter(x=>c[x]==null||c[x]==="").length>=2;default:return true}}
+{const _fc=filteredCands;filteredCands=function(){const a=_fc.apply(this,arguments);const k=S.f.cqk||"";if(!k)return a;const I=qfIndex();return a.filter(c=>qfTest(k,c,I))}}
+{const V=VIEWS.candidates,_sh=V.shell,_bd=V.body,_ac=V.actions;
+ V.shell=function(){const I=qfIndex(),all=list("candidates"),k=S.f.cqk||"";
+  const chips=`<div class="qchips">${QF.map(([v,l])=>`<span class="chip ${k===v?"on":""}" data-act="qfSet" data-v="${v}">${l}${v?`<span class="ct">${all.filter(c=>qfTest(v,c,I)).length}</span>`:""}</span>`).join("")}</div>`;
+  if(isRec()&&!S.candAdv)return chips+`<div class="toolbar"><input class="grow" data-f="cq" placeholder="Search name, phone, role, area…" value="${esc(S.f.cq||"")}"><button class="btn" data-act="candAdv">⚙ More filters</button></div>`;
+  return chips+_sh.apply(this,arguments)+(isRec()?`<div style="margin:-4px 0 10px"><button class="btn sm ghost" data-act="candAdv">Fewer filters</button></div>`:"")};
+ V.actions=function(){return isRec()?`<button class="btn" data-act="quickCand">⚡ Quick add</button><a class="btn pri" href="#sporeform">📝 Spore form</a>`:_ac.apply(this,arguments)};
+ V.body=function(){let h=_bd.apply(this,arguments);if(h.indexOf("</thead>")<0)return h;
+  h=h.replace(/<\/tr>(\s*)<\/thead>/,"<th></th></tr>$1</thead>");
+  return h.replace(/(<tr class="click" data-act="cand" data-id="([^"]+)">[^]*?)<\/tr>/g,(m,row,id)=>{const c=cand(id);if(!c||!c.phone)return row+"<td></td></tr>";return row+`<td class="qa"><button class="btn sm pri" data-act="qaCall" data-id="${esc(id)}" title="Call">📞</button><button class="btn sm" data-act="qaWa" data-id="${esc(id)}" title="WhatsApp">💬</button><button class="btn sm" data-act="mdFull" data-id="${esc(id)}" title="Take full details">📝</button></td></tr>`})}}
+const V51_ACTS={
+  qfSet:el=>{S.f.cqk=el.dataset.v||"";S.shellKey="";scheduleRender()},
+  candAdv:()=>{S.candAdv=!S.candAdv;S.shellKey="";scheduleRender()},
+  qaCall:el=>{const c=cand(el.dataset.id);if(!c)return;const a=document.createElement("a");a.href="tel:+91"+digits(c.phone);a.style.display="none";document.body.appendChild(a);a.click();a.remove()},
+  qaWa:el=>{const c=cand(el.dataset.id);if(c)window.open("https://wa.me/91"+digits(c.phone),"_blank","noopener")}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6302,7 +6344,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});

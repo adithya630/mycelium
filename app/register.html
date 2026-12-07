@@ -77,6 +77,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 0 20px
 .hide{display:none!important}
 .recOnly{display:none}
 .rec .recOnly{display:block}
+.rec:not(.more) .mdh{display:none}
 .rec header,.rec footer,.rec .hp{display:none}
 .rec main{margin-top:10px;padding-bottom:110px}
 .rec .consent+*{}
@@ -150,7 +151,8 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 0 20px
     <div class="f"><label class="l">Resume / profile</label><div class="chips" data-single="resume" data-o="Will send|No resume"></div><div class="hint">You can send your resume on WhatsApp after registering.</div></div>
   </div>
 
-  <div class="card">
+  <div class="card recOnly mdtog" style="text-align:center;padding:12px"><button type="button" class="btn" id="mdTog" onclick="document.documentElement.classList.toggle('more');this.textContent=document.documentElement.classList.contains('more')?'− Hide timing & referral':'+ More details (timing, stay, referral)'">+ More details (timing, stay, referral)</button></div>
+  <div class="card mdh">
     <h2><span class="n">4</span>Timing & stay</h2>
     <div class="f"><label class="l">Stay preference</label><div class="chips" data-single="stay" data-o="Stay (live-in)|Non-stay (live-out)|Both stay & non-stay"></div></div>
     <div class="f"><label class="l">Shifts you can do</label><div class="chips" data-multi="shifts" data-o="24 hrs (live-in)|Full day 12 hrs|Day shift|Night shift|Morning part-time|Evening part-time|Hourly / on-call|Weekends only"></div></div>
@@ -177,7 +179,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 0 20px
 
   <div id="vqHost"></div>
 
-  <div class="card">
+  <div class="card mdh">
     <h2><span class="n">5</span>Referral</h2>
     <div class="f"><label class="l" for="refBy">Who referred you? <small>(optional)</small></label><input class="inp" id="refBy" data-ta="refby" maxlength="80" placeholder="Name or phone… or Walk-in / Social media"><div class="sug"></div></div>
     <div class="f"><label class="l">Willing to refer other candidates?</label><div class="chips" data-single="referWilling" data-o="Yes – will refer|Already referred|Maybe later|No"></div></div>
