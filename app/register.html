@@ -94,7 +94,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 0 20px
 <form id="reg" novalidate autocomplete="off">
   <div class="err-box" id="topErr"></div>
 
-  <div class="card recOnly"><h2>Calling from</h2><div class="f"><div class="chips" data-single="source" data-o="Naukri|Indeed|Apna|WorkIndia|Job Hai|Shine|Foundit|QuikrJobs|OLX|LinkedIn|Facebook|Instagram|WhatsApp|Walk-in|Referral|Calliyo call"></div></div></div>
+  <div class="card recOnly"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:10px">Calling from <button type="button" id="clearForm" style="font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:9px;border:1.5px solid #d9dee8;background:#fff;color:#b42318;cursor:pointer">🧹 Clear form</button></h2><div class="f"><div class="chips" data-single="source" data-o="Naukri|Indeed|Apna|WorkIndia|Job Hai|Shine|Foundit|QuikrJobs|OLX|LinkedIn|Facebook|Instagram|WhatsApp|Telegram|YouTube|Google|JustDial|Sulekha|Website|Walk-in|Referral|Sub-agent|Old candidate|Client reference|Poster / pamphlet|Newspaper|Job fair|Calliyo call|Spore line call"></div><input class="inp" id="srcOther" maxlength="40" autocomplete="off" placeholder="Other — type where this candidate came from" style="margin-top:10px"></div></div>
 
   <div class="card">
     <h2><span class="n">1</span>About you</h2>
@@ -347,11 +347,13 @@ document.addEventListener("click",e=>{
   if(grp.dataset.vqg){const cat=grp.dataset.vqg,k=grp.dataset.k;if(grp.dataset.m){c.classList.toggle("on");vqVal[cat][k]=[...grp.querySelectorAll(".chip.on")].map(x=>x.dataset.v)}
     else{const was=c.classList.contains("on");grp.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));if(!was)c.classList.add("on");vqVal[cat][k]=was?"":c.dataset.v}onChange();return}
   if(grp.dataset.multi)c.classList.toggle("on");
-  else if(grp.dataset.single){const was=c.classList.contains("on");grp.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));if(!was)c.classList.add("on")}
+  else if(grp.dataset.single){const was=c.classList.contains("on");grp.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));if(!was)c.classList.add("on");if(grp.dataset.single==="source"&&byId("srcOther"))byId("srcOther").value=""}
   onChange();
 });
 const single=k=>{const c=document.querySelector(`[data-single="${k}"] .chip.on`);return c?c.dataset.v:""};
 const multiChips=k=>[...document.querySelectorAll(`[data-multi="${k}"] .chip.on`)].map(x=>x.dataset.v);
+function srcOtherVal(){const e=byId("srcOther");return e?e.value.trim().replace(/\s+/g," ").slice(0,40):""}
+function setSource(v){v=String(v||"");const hit=[...document.querySelectorAll('[data-single="source"] .chip')].some(x=>x.dataset.v===v);const e=byId("srcOther");if(hit){setSingle("source",v);if(e)e.value=""}else if(v&&e){setSingle("source","");e.value=v}}
 function setSingle(k,v){document.querySelectorAll(`[data-single="${k}"] .chip`).forEach(x=>x.classList.toggle("on",v!==""&&x.dataset.v===String(v)))}
 function setMulti(k,a){document.querySelectorAll(`[data-multi="${k}"] .chip`).forEach(x=>x.classList.toggle("on",(a||[]).includes(x.dataset.v)))}
 
@@ -377,7 +379,7 @@ function read(){
       comfortWith:multi.comfortTags.slice(),documents:multiChips("docs")}:{}),
     education:byId("edu").value.trim(),languages:langs,experience:byId("exp").value.trim(),company:byId("company").value.trim(),
     currentSalary:parseSal(byId("curSal").value),expectedSalary:parseSal(byId("expSal").value),needsAccommodation:byId("accom").checked,availability:single("avail"),
-    source:REC?(single("source")||"WhatsApp"):"sporemanpower.com",via:REC?"":VIA.src,jobRef:REC?"":VIA.job,jobTitle:REC?"":VIA.title,recruiter:"",verticals:cats,extraVerticals:[],multiVertical:cats.length>1,travel:single("travel"),motherTongue:byId("mtongue").value.trim(),
+    source:REC?(srcOtherVal()||single("source")||"WhatsApp"):"sporemanpower.com",via:REC?"":VIA.src,jobRef:REC?"":VIA.job,jobTitle:REC?"":VIA.title,recruiter:"",verticals:cats,extraVerticals:[],multiVertical:cats.length>1,travel:single("travel"),motherTongue:byId("mtongue").value.trim(),
     addressLine:byId("addrLine").value.trim(),addrSince:single("addrSince"),stayWith:single("stayWith"),aadhaarSame:single("aadhaarSame"),aadhaarArea:/^Different/.test(single("aadhaarSame"))?byId("aadhaarArea").value.trim():"",addrProof:multiChips("addrProof"),
     referredBy:byId("refBy").value.trim(),referWilling:single("referWilling"),referCount:single("referCount"),referRoles:multi.referRoleTags.slice(),referrals:/Yes|Already/.test(single("referWilling"))?refs:[],
     subAgent:single("subAgent"),subType:single("subType"),subAreas:multi.subAreaTags.slice(),subCats:multiChips("subCats"),subSize:single("subSize"),subComm:single("subComm"),
@@ -429,7 +431,9 @@ try{const s=JSON.parse(localStorage.getItem(DK)||"null");if(s&&s.d&&(s.d.name||s
   Object.keys(multi).forEach(k=>{if(s.multi&&Array.isArray(s.multi[k])){multi[k]=s.multi[k];drawTags(k)}});
   if(Array.isArray(s.roleExp))roleExp=s.roleExp;if(s.vqVal)Object.assign(vqVal,s.vqVal);drawRoles();
 }}catch(e){}
-if(REC){const cs=document.querySelector(".consent span");if(cs)cs.innerHTML='Candidate agreed on the call to us keeping their details for job matching (DPDP) <span class="req">*</span>';byId("consent").checked=true;byId("submitBtn").textContent="Save candidate";setSingle("source",(function(){try{return localStorage.getItem("spore_rec_src")||"WhatsApp"}catch(e){return"WhatsApp"}})())}
+if(REC){const cs=document.querySelector(".consent span");if(cs)cs.innerHTML='Candidate agreed on the call to us keeping their details for job matching (DPDP) <span class="req">*</span>';byId("consent").checked=true;byId("submitBtn").textContent="Save candidate";setSource((function(){try{return localStorage.getItem("spore_rec_src")||"WhatsApp"}catch(e){return"WhatsApp"}})());
+  byId("srcOther").addEventListener("input",()=>{if(srcOtherVal())setSingle("source","")});
+  byId("clearForm").onclick=()=>{try{localStorage.removeItem(DK)}catch(e){}try{parent.postMessage({type:"spore-form-clear"},location.origin)}catch(e){}location.reload()}}
 onChange();
 
 /* ---------- submit ---------- */
@@ -468,7 +472,7 @@ if(REC){
     put("phone",ph);put("name",f.name);put("age",f.age);put("loc",f.location);put("edu",f.qualification);put("company",f.currentEmployer);if(f.role&&!roleExp.length&&!String(byId("role").value||"").trim()){addRole(String(f.role).slice(0,60));try{onChange()}catch(x){}}
     put("expSal",f.expectedSalary);put("curSal",f.currentSalary);if(f.expYears!=null&&f.expYears!=="")put("exp",Number(f.expYears)===0?"Fresher":Number(f.expYears)<1?Math.round(Number(f.expYears)*12)+" months":f.expYears+(Number(f.expYears)===1?" year":" years"));
     if(f.gender&&!document.querySelector('[data-single="gender"] .chip.on'))setSingle("gender",f.gender);
-    if(m.source&&document.querySelector('[data-single="source"] .chip[data-v="'+String(m.source).replace(/"/g,"")+'"]'))setSingle("source",m.source);
+    if(m.source)setSource(m.source);
     document.querySelectorAll(".ta-list,.sugg").forEach(x=>{x.style.display="none"});
     callTyped=false;try{window.scrollTo(0,0)}catch(x){}parent.postMessage({type:"spore-form-filled",ok:true,phone:ph},location.origin)};
   window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.type==="spore-form-fill")callFill(e.data)});

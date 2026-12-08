@@ -1293,6 +1293,7 @@ window.addEventListener("message",e=>{
 VIEWS.sporeform={
   title:()=>"Spore form",
   sub:()=>"The Spore Recruiter form — opens by itself on a call with the caller's number, saved to your candidate list (duplicates are merged by mobile number)",
+  actions:()=>`<button class="btn" data-act="sfClear" title="Empty the form and start again">🧹 Clear form</button>`,
   shell:()=>`<iframe id="sporeFrame" class="sporeframe" src="register.html?rec=1" title="Spore form"></iframe>`,
   body:()=>"",
   after(){sporeFit();setTimeout(sporeFit,250)}
@@ -5840,7 +5841,11 @@ function regFunnel(){const T=now(),from=T-30*DAY;let sent=0,done=0;list("candida
    <div class="small b" style="margin-top:12px">Default message language</div><div class="chips" style="margin:6px 0">${ch("regLangDef","en","English",L==="en")}${ch("regLangDef","ta","தமிழ்",L==="ta")}${ch("regLangDef","hi","हिंदी",L==="hi")}</div>
    <div class="small b" style="margin-top:12px">Missed and unanswered calls</div><div class="chips" style="margin:6px 0">${ch("regMissSet","on","List them on My day",regMissOn())}${ch("regMissSet","off","Off",!regMissOn())}</div>
    <div class="small muted" style="line-height:1.6">People who called and were missed, or did not pick up, appear under “Send the registration link” on My day. People who got the link but did not register come back after 2 days for a reminder (2 reminders at most).</div></div>`+h}}
+function sfClear(reload){S.capFill=null;S.capExtra=null;S.aicPend=null;S.capCard=null;try{capBox()}catch(e){}try{localStorage.removeItem("spore_rec_draft2")}catch(e){}
+  if(reload){const f=$("#sporeFrame");if(f){f.src="register.html?rec=1&t="+now()}toast("Form cleared")}}
+window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.type==="spore-form-clear")sfClear(false)});
 const V54_ACTS={
+  sfClear:()=>sfClear(true),
   regQSend:el=>{regSend(el.dataset.ph,el.dataset.why,true);scheduleRender()},
   regQSkip:el=>{const o=regSkips();o[el.dataset.ph]=now();lsset("myc_regskip",JSON.stringify(o));scheduleRender()},
   rqMore:()=>{S.rqMore=true;scheduleRender()},
