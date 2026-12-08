@@ -6383,6 +6383,147 @@ function ldOnSync(){try{document.body.classList.toggle("ldOn",!!$("#lnDispo"))}c
 {const _o=lnDispoOpen;lnDispoOpen=function(){const r=_o.apply(this,arguments);ldOnSync();return r}}
 {const _s=lnDispoSave;lnDispoSave=function(){const r=_s.apply(this,arguments);ldOnSync();return r}}
 {const _m=openModal;openModal=function(){const r=_m.apply(this,arguments);ldOnSync();return r}}
+/* ===== v66 · follow-ups that ring at a set time, suggested next steps after every call (candidates and clients), and a "getting interested" board ===== */
+const fuAt=(days,h,m)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+days);d.setHours(h,m||0,0,0);return d.getTime()};
+const fuIn=mins=>{let t=Math.ceil((now()+mins*60e3)/(5*60e3))*5*60e3;const d=new Date(t),m=d.getHours()*60+d.getMinutes();if(m>19*60+30)t=fuAt(1,10);else if(m<9*60+30){d.setHours(9,30,0,0);t=d.getTime()}return t};
+const FU_WHEN={in1h:()=>fuIn(60),in2h:()=>fuIn(120),in3h:()=>fuIn(180),eve:()=>{const t=fuAt(0,18);return t>now()+20*60e3?t:fuAt(1,10)},
+  t9:()=>fuAt(1,9,30),t10:()=>fuAt(1,10),t11:()=>fuAt(1,11),t16:()=>fuAt(1,16),t18:()=>fuAt(1,18),
+  d2:()=>fuAt(2,11),d3:()=>fuAt(3,11),d7:()=>fuAt(7,11),d30:()=>fuAt(30,11),d60:()=>fuAt(60,11),d90:()=>fuAt(90,11)};
+function fuWhenTxt(t){const d=new Date(t),dd=Math.round((new Date(isoDay(t)+"T00:00")-new Date(today()+"T00:00"))/DAY),tm=d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+  return(dd===0?"today ":dd===1?"tomorrow ":dd>1&&dd<7?d.toLocaleDateString("en-IN",{weekday:"short"})+" ":d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+" ")+tm}
+const FU_CAND=[
+ [["Interested","Interested in the job"],[["Call to fix the interview","t11"],["Check resume / photo received","in3h"]]],
+ [["Will send resume / photo"],[["Check resume / photo received","in3h"]]],
+ [["Sent job details"],[["Ask if they read the job details","in2h"]]],
+ [["Call back","Asked to call later"],[["Call back","in2h"],["Call back","eve"],["Call back","t10"]]],
+ [["Details taken"],[["Call with matching jobs","t11"]]],
+ [["Shortlisted"],[["Send profile to the client","in1h"],["Update candidate on the client's reply","d2"]]],
+ [["Interview call","Will come for interview"],[["Confirm they are going for the interview","t9"],["Ask how the interview went","t18"]]],
+ [["Interviewed"],[["Get the client's feedback","eve"],["Tell the candidate the result","d2"]]],
+ [["Selected"],[["Confirm joining date and documents","t11"],["Check they joined","d3"]]],
+ [["Placed"],[["Day-7 check-in","d7"],["Day-30 check-in","d30"],["Day-90 check-in","d90"]]],
+ [["On hold"],[["Re-check interest","d7"]]],
+ [["Salary not matching","Location too far"],[["Offer a better-matched job","d3"]]],
+ [["Language issue"],[["Find a job that fits their language","d3"]]],
+ [["Not looking now","Already working"],[["Re-check if they are looking","d30"],["Re-check if they are looking","d60"]]],
+ [["No answer","Busy","Switched off","Not reachable"],[["Try calling again","in2h"],["Try calling again","t10"]]]];
+const FU_CL_CHIPS=["Requirement received","Asked for profiles","Sent proposal / rates","Meeting fixed","Gave interview feedback","Payment discussed","Not now"];
+const FU_CLIENT=[
+ [["Requirement received"],[["Share first profiles","t11"],["Check requirement progress","d3"]]],
+ [["Asked for profiles"],[["Send the shortlist","eve"],["Get feedback on the profiles","d2"]]],
+ [["Sent proposal / rates"],[["Follow up on the proposal","d2"],["Second follow-up on the proposal","d7"]]],
+ [["Meeting fixed"],[["Confirm the meeting","t10"]]],
+ [["Gave interview feedback"],[["Tell candidates the result","eve"]]],
+ [["Payment discussed"],[["Payment follow-up","d3"]]],
+ [["Not now"],[["Check back with the client","d30"]]],
+ [["Interested","Details taken"],[["Send company profile and rates","in1h"],["Follow up","d2"]]],
+ [["Call back"],[["Call back","in2h"],["Call back","t11"]]],
+ [["No answer","Busy","Switched off","Not reachable"],[["Try calling again","in2h"],["Try calling again","t11"]]]];
+const FU_STOP=["Not interested","Not suitable","Wrong number","Rejected","Already placed","Not now"];
+function fuIsClient(w){return w&&(w.kind==="client"||w.kind==="enq")}
+function fuSignals(d){const s=new Set();if(d.outcome)s.add(d.outcome);if(d.cstage)s.add(d.cstage);
+  document.querySelectorAll("#ldQuick .chip.on,#ldCl .chip.on").forEach(b=>s.add(b.dataset.v));return s}
+function fuSuggest(d){const w=d.phone?callWho(d.phone):{},cl=fuIsClient(w),S2=fuSignals(d),rules=cl?FU_CLIENT:FU_CAND,out=[],seen=new Set();
+  rules.forEach(([keys,list])=>{if(!keys.some(k=>S2.has(k)))return;list.forEach(([t,k])=>{const id=t+"|"+k;if(seen.has(id))return;seen.add(id);out.push({id,t,k})})});
+  const stop=[...S2].some(x=>FU_STOP.includes(x))&&!out.length;
+  if(!out.length&&!stop&&S2.size)out.push({id:"Follow up|d3",t:"Follow up",k:"d3"});
+  return{list:out.slice(0,6),stop}}
+function fuSugDraw(){const d=LN.dispo,box=$("#ldSug");if(!d||!box)return;d.fuSel=d.fuSel||{};const r=fuSuggest(d);
+  Object.keys(d.fuSel).forEach(k=>{if(!r.list.some(x=>x.id===k))delete d.fuSel[k]});
+  if(!r.list.length){box.innerHTML=r.stop?'<div class="small muted">No follow-up needed for this one.</div>':'<div class="small muted">💡 Pick how it went — suggested reminders appear here.</div>';return}
+  box.innerHTML=`<div class="small" style="font-weight:600;margin-bottom:5px">💡 Suggested reminders <span class="muted" style="font-weight:400">(tap to add — they ring at that time)</span></div><div class="chips">${r.list.map(x=>`<button type="button" class="chip ${d.fuSel[x.id]?"on":""}" data-act="ldSugT" data-v="${esc(x.id)}">${d.fuSel[x.id]?"✓":"＋"} ${esc(x.t)} · ${esc(fuWhenTxt(FU_WHEN[x.k]()))}</button>`).join("")}</div>`}
+/* build the extra parts of the after-call note */
+{const _lo=lnDispoOpen;lnDispoOpen=function(){const r=_lo.apply(this,arguments);try{const el=$("#lnDispo"),d=LN.dispo;if(!el||!d||el.querySelector("#ldFu"))return r;
+  const w=d.phone?callWho(d.phone):{},fol=el.querySelector("#ldFollow");
+  const tm=`<div id="ldFu"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-4px 0 10px"><span class="small muted">⏰ At</span>${[["In 1 hr","in1h"],["In 2 hrs","in2h"],["6 PM","eve"],["Tomorrow 10 AM","t10"],["Tomorrow 4 PM","t16"]].map(x=>`<button type="button" class="chip" data-act="ldTm" data-v="${x[1]}">${x[0]}</button>`).join("")}<input type="time" class="inp" id="ldTime" value="${esc(d.time||"")}" style="width:118px;padding:6px 8px" title="Reminder time — it rings at this time"></div><div id="ldSug" style="margin-bottom:10px"></div></div>`;
+  if(fol&&fol.parentNode)fol.parentNode.insertAdjacentHTML("afterend",tm);
+  if(fuIsClient(w)){const q=el.querySelector("#ldQuick");const html=`<div id="ldCl" class="chips" style="margin:0 0 6px">${FU_CL_CHIPS.map(v=>`<button type="button" class="chip" data-act="ldCl" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+    if(q){q.insertAdjacentHTML("beforebegin",html);q.style.display="none"}else{const ta=el.querySelector("#ldNote");if(ta)ta.insertAdjacentHTML("beforebegin",html)}}
+  fuSugDraw()}catch(e){}return r}}
+document.addEventListener("click",e=>{const b=e.target instanceof Element&&e.target.closest("#lnDispo [data-act]");if(!b)return;if(["ldOut","ldStage","ldQuick","ldCl","ldDay"].includes(b.dataset.act))setTimeout(fuSugDraw,0)},true);
+const FU_MAIN={at:0};
+{const _p=put;put=function(c,id,obj){if(c==="tasks"&&FU_MAIN.at&&obj&&!obj.dueAt&&!obj.done&&!obj.kind&&/^(Call back|Follow up|Try calling again)\b/.test(obj.title||""))obj=Object.assign({},obj,{dueAt:FU_MAIN.at});return _p.apply(this,[c,id,obj])}}
+function fuPicked(d){const sel=d&&d.fuSel||{};return Object.keys(sel).filter(k=>sel[k]).map(id=>{const[t,k]=id.split("|");return{t,at:FU_WHEN[k]?FU_WHEN[k]():0}}).filter(x=>x.at)}
+{const _sv=lnDispoSave;lnDispoSave=function(){const d=LN.dispo;if(!d)return _sv.apply(this,arguments);
+  const w=d.phone?callWho(d.phone):{},fol=($("#ldFollow")||{}).value||"",tm=($("#ldTime")||{}).value||"";
+  let at=0;if(fol){at=new Date(fol+"T"+(tm||"10:00")).getTime();if(at<now()+5*60e3)at=fol===today()?fuIn(60):at}
+  const picks=fuPicked(d);FU_MAIN.at=at||0;let r;try{r=_sv.apply(this,arguments)}finally{FU_MAIN.at=0}
+  if(LN.dispo)return r;
+  try{const ref={};if(w.kind==="cand")ref.candidateId=w.id;else if(w.kind==="client")ref.clientId=w.id;const nm=w.name||d.phone||"";
+    if(can("task.edit"))picks.forEach(p=>{const o=Object.assign({title:p.t+": "+nm,due:isoDay(p.at),dueAt:p.at,owner:S.me,done:false,createdAt:now(),kind:"fu",auto:true,phone:digits(d.phone)},ref);if(w.kind==="enq")o.enquiryId=w.id;put("tasks",uid("t"),o)});
+    if(w.kind==="enq"&&d.dur){const e=D().enquiries&&D().enquiries[w.id];if(e&&(e.status||"new")==="new")patch("enquiries",w.id,{status:"contacted",contactedAt:now()})}
+    if(picks.length)setTimeout(()=>toast(picks.length===1?"Reminder set · "+fuWhenTxt(picks[0].at):picks.length+" reminders set — first "+fuWhenTxt(Math.min(...picks.map(p=>p.at)))),400)}catch(e){}
+  return r}}
+/* reminders for any candidate, client or enquiry, from anywhere */
+function fuRemOpen(kind,id,name,ph){openModal(`<div class="mh"><h3>⏰ Remind me</h3><button class="x" data-act="closeModal">×</button></div><div class="mb">
+  <p style="margin-top:0"><b>${esc(name||ph||"")}</b></p>
+  <label class="small" style="font-weight:600">What to do</label><input class="inp" id="fuT" style="width:100%;margin:4px 0 10px" value="${esc(kind==="cand"?"Call back":"Follow up")}">
+  <div class="small" style="font-weight:600;margin-bottom:5px">When</div><div class="chips" id="fuW">${[["In 1 hr","in1h"],["In 2 hrs","in2h"],["6 PM","eve"],["Tomorrow 10 AM","t10"],["Tomorrow 4 PM","t16"],["In 3 days","d3"],["In a week","d7"]].map(x=>`<button type="button" class="chip" data-act="fuW" data-v="${x[1]}">${x[0]}</button>`).join("")}</div>
+  <div style="display:flex;gap:8px;margin-top:8px"><input type="date" class="inp" id="fuD" min="${today()}" style="width:160px"><input type="time" class="inp" id="fuH" value="10:00" style="width:120px"></div>
+  <p class="small muted" style="margin-bottom:0">It pops up with a sound at that time${window.Notification&&Notification.permission==="granted"?", even when you are on another tab":""}.</p></div>
+  <div class="mf"><button class="btn" data-act="closeModal">Cancel</button><button class="btn pri" data-act="fuRemSave" data-k="${esc(kind)}" data-id="${esc(id||"")}" data-ph="${esc(ph||"")}" data-n="${esc(name||"")}">Set reminder</button></div>`,true)}
+function fuRemSave(el){const D2=$("#fuD"),H=$("#fuH"),T=$("#fuT");if(!D2||!D2.value)return toast("Pick when");const at=new Date(D2.value+"T"+(H&&H.value||"10:00")).getTime();if(at<now()-60e3)return toast("That time has passed");
+  const k=el.dataset.k,id=el.dataset.id,o={title:((T&&T.value.trim())||"Follow up")+": "+(el.dataset.n||el.dataset.ph),due:isoDay(at),dueAt:at,owner:S.me,done:false,createdAt:now(),kind:"fu",phone:el.dataset.ph||""};
+  if(k==="cand")o.candidateId=id;else if(k==="client")o.clientId=id;else if(k==="enq")o.enquiryId=id;
+  if(!can("task.edit"))return toast("You cannot add reminders");put("tasks",uid("t"),o);closeModal();toast("Reminder set · "+fuWhenTxt(at));scheduleRender()}
+/* who is getting interested — candidates and clients to call first */
+function fuNextRem(){const m={};list("tasks").forEach(t=>{if(t.done)return;const at=t.dueAt||(t.due?new Date(t.due+"T10:00").getTime():0);if(!at)return;[t.candidateId,t.clientId,t.enquiryId].forEach(k=>{if(k&&(!m[k]||at<m[k]))m[k]=at})});return m}
+function warmCands(){const T=now(),t0=today(),inb={},outL={};
+  list("callevents").forEach(e=>{if(!e.phone)return;const p=digits(e.phone);if(e.dir==="out"){outL[p]=Math.max(outL[p]||0,e.at||0)}else if((e.dir==="in"||e.dir==="missed")&&T-(e.at||0)<3*DAY)inb[p]=Math.max(inb[p]||0,e.at||0)});
+  const rem=fuNextRem(),out=[];
+  list("candidates").forEach(c=>{const st=c.cstage||"",oc=c.callOutcome||"";
+    if(["Not interested","Rejected","Placed"].includes(st)||(!st&&["Not interested","Wrong number","Not suitable","Already placed"].includes(oc)))return;
+    let s=0,act="";const why=[],age=c.cstageAt?T-c.cstageAt:1e15;
+    const ST={"Interview call":[45,10,"Confirm the interview"],"Selected":[42,14,"Confirm the joining date"],"Shortlisted":[40,14,"Share the client's reply"],"Interviewed":[35,7,"Tell them the result"],"Interested":[32,14,"Fix an interview"]}[st];
+    if(ST&&age<ST[1]*DAY){s+=ST[0];why.push(st==="Interested"?"Said interested":st);act=ST[2]}
+    else if(oc==="Interested"&&T-(c.lastContactAt||0)<14*DAY){s+=28;why.push("Said interested");act="Fix an interview"}
+    const p=digits(c.phone);
+    if(p&&inb[p]&&!((outL[p]||0)>inb[p])){s+=34;why.unshift(isoDay(inb[p])===t0?"Called us today — not called back":"Called us — not called back");act="Call back now"}
+    if(c.createdAt&&T-c.createdAt<3*DAY&&!c.lastContactAt&&/web|regist|site|form|link/i.test(c.source||"")){s+=26;why.push("Registered on the website");act=act||"First call"}
+    const mk=marksOf(c).length;if(mk&&s){s+=10;why.push("Marked for "+mk+" client"+(mk>1?"s":""))}
+    if(s<26)return;
+    const last=c.lastContactAt||0,days=last?Math.floor((T-last)/DAY):-1;
+    if(last&&isoDay(last)===t0&&!/^Called us/.test(why[0]))s-=30;else if(days>=2){s+=Math.min(days,7)*3;why.push(days+" days since the last call")}
+    const r=rem[c.id];if(r&&r>T)s-=12;
+    out.push({k:"cand",id:c.id,name:c.name||p,ph:p,s,why,act,rem:r&&r>T?r:0})});
+  return out.sort((a,b)=>b.s-a.s)}
+function warmClients(){const T=now(),t0=today(),out=[],rem=fuNextRem();
+  if(allowed("clients"))list("clients").forEach(cl=>{let s=0,act="";const why=[];
+    if(cl.nextFollowUp&&cl.nextFollowUp<=t0){s+=40;why.push(cl.nextFollowUp<t0?"Follow-up overdue":"Follow-up due today");act=cl.nextAction||"Follow up"}
+    const reqs=list("requirements").filter(r=>r.clientId===cl.id&&!["Filled","Lost","On hold"].includes(r.status||"New"));
+    const last=cl.lastContactAt||0,days=last?Math.floor((T-last)/DAY):-1;
+    if(reqs.length&&(days<0||days>=4)){s+=30;why.push(reqs.length+" open requirement"+(reqs.length>1?"s":"")+(days>=0?" · "+days+" days no contact":""));act=act||"Update them on progress"}
+    const nw=reqs.filter(r=>T-(r.createdAt||0)<2*DAY);if(nw.length){s+=20;why.push("New requirement");act=act||"Share first profiles"}
+    if(s<26)return;const r=rem[cl.id];if(r&&r>T)s-=12;
+    out.push({k:"client",id:cl.id,name:cl.name,ph:digits(cl.contactPhone||((cl.contacts||[])[0]||{}).phone||cl.phone||""),s,why,act,rem:r&&r>T?r:0})});
+  if(allowed("enquiries"))list("enquiries").forEach(e=>{const st=e.status||"new";if(!["new","contacted"].includes(st))return;const v=enqView(e),age=T-(e.at||e.createdAt||T);let s=0,act="";const why=[];
+    if(st==="new"){s+=45;why.push("New enquiry — not called yet"+(age>DAY?" · "+Math.floor(age/DAY)+" days old":""));act="Call now — fresh leads cool fast"}
+    else if(T-(e.contactedAt||e.at||T)>=3*DAY&&T-(e.contactedAt||e.at||T)<30*DAY){s+=28;why.push("Contacted, no update for "+Math.floor((T-(e.contactedAt||e.at))/DAY)+" days");act="Follow up"}
+    if(s<26)return;const r=rem[e.id];if(r&&r>T)s-=12;
+    out.push({k:"enq",id:e.id,name:v.business||v.name||v.phone,ph:v.phone,s,why,act,rem:r&&r>T?r:0,sub:[v.roles||v.service,v.location].filter(Boolean).join(" · ")})});
+  return out.sort((a,b)=>b.s-a.s)}
+function warmRow(x){const open=x.k==="cand"?`data-act="cand" data-id="${esc(x.id)}"`:x.k==="client"?`data-act="client" data-id="${esc(x.id)}"`:"";
+  return`<div class="row" style="padding:9px 14px;align-items:flex-start">${av(x.name||"?",32)}<div class="grow" style="min-width:0"><div class="b">${open?`<a href="#" ${open}>${esc(x.name)}</a>`:esc(x.name)} ${x.ph?`<span class="small muted">${esc(x.ph)}</span>`:""}</div>
+   <div style="display:flex;gap:4px;flex-wrap:wrap;margin:3px 0">${x.why.slice(0,3).map((w,i)=>`<span class="pill ${i===0?(/not called|overdue|Called us/.test(w)?"p-red":"p-amber"):""}">${esc(w)}</span>`).join("")}${x.rem?`<span class="pill p-green">⏰ ${esc(fuWhenTxt(x.rem))}</span>`:""}</div>
+   ${x.sub?`<div class="small muted">${esc(x.sub)}</div>`:""}<div class="small"><b>Next:</b> ${esc(x.act||"Follow up")}</div></div>
+   <div style="display:flex;gap:5px;flex-shrink:0">${x.ph&&x.ph.length===10?`<a class="btn sm pri" href="tel:+91${x.ph}">📞</a><a class="btn sm" href="https://wa.me/91${x.ph}" target="_blank" rel="noopener">💬</a>`:""}<button class="btn sm" data-act="fuRem" data-k="${x.k}" data-id="${esc(x.id)}" data-n="${esc(x.name||"")}" data-ph="${esc(x.ph||"")}" title="Set a reminder">⏰</button></div></div>`}
+function warmCard(){let C=[],L=[];try{C=warmCands().slice(0,8);L=warmClients().slice(0,6)}catch(e){return""}if(!C.length&&!L.length)return"";
+  const nb=window.Notification&&Notification.permission==="default"?`<button class="btn sm" data-act="fuNotif" title="Reminders pop up even when you are on Job Hai, WhatsApp or another tab">🔔 Turn on desktop reminders</button>`:"";
+  return`<div class="card" style="margin-bottom:14px;overflow:hidden;border-left:4px solid #e8590c"><div class="hd"><h3>🔥 Getting interested — call these first</h3><div class="right">${nb}</div></div><div class="bd" style="padding:0">
+   ${C.length?`<div class="small muted" style="padding:8px 14px 0;font-weight:600;letter-spacing:.04em">CANDIDATES</div>${C.map(warmRow).join("")}`:""}
+   ${L.length?`<div class="small muted" style="padding:10px 14px 0;font-weight:600;letter-spacing:.04em">CLIENTS & ENQUIRIES</div>${L.map(warmRow).join("")}`:""}</div></div>`}
+{const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);let q="";try{q=warmCard()}catch(e){}return q+h}}
+{const _tb=VIEWS.today.body;VIEWS.today.body=function(){const h=_tb.apply(this,arguments);let q="";try{q=warmCard()}catch(e){}return q+h}}
+const V66_ACTS={
+  ldTm:el=>{const d=LN.dispo;if(!d)return;const at=FU_WHEN[el.dataset.v]();const f=$("#ldFollow"),t=$("#ldTime");if(f)f.value=isoDay(at);if(t){const x=new Date(at);t.value=String(x.getHours()).padStart(2,"0")+":"+String(x.getMinutes()).padStart(2,"0")}
+    document.querySelectorAll('#ldFu [data-act="ldTm"]').forEach(c=>c.classList.toggle("on",c===el));const e=$("#ldErr");if(e)e.textContent=""},
+  ldSugT:el=>{const d=LN.dispo;if(!d)return;d.fuSel=d.fuSel||{};const k=el.dataset.v;d.fuSel[k]=!d.fuSel[k];fuSugDraw()},
+  ldCl:el=>{const ta=$("#ldNote");const v=el.dataset.v;let parts=ta?ta.value.split(/\s*·\s*/).map(x=>x.trim()).filter(Boolean):[];if(el.classList.toggle("on"))parts.push(v);else parts=parts.filter(x=>x!==v);if(ta)ta.value=parts.join(" · ");const er=$("#ldErr");if(er)er.textContent=""},
+  fuRem:el=>fuRemOpen(el.dataset.k,el.dataset.id,el.dataset.n,el.dataset.ph),
+  fuW:el=>{const at=FU_WHEN[el.dataset.v]();const D2=$("#fuD"),H=$("#fuH");if(D2)D2.value=isoDay(at);if(H){const x=new Date(at);H.value=String(x.getHours()).padStart(2,"0")+":"+String(x.getMinutes()).padStart(2,"0")}document.querySelectorAll("#fuW .chip").forEach(c=>c.classList.toggle("on",c===el))},
+  fuRemSave,
+  fuNotif:()=>{try{Notification.requestPermission().then(p=>{toast(p==="granted"?"Desktop reminders are on":"Reminders will show inside Mycelium only");scheduleRender()})}catch(e){}}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7082,7 +7223,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
