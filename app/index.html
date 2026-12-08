@@ -5942,6 +5942,96 @@ const V56_ACTS={
   slNone:()=>{const m=S.sl;if(!m)return;m.sel.clear();slDraw()},
   candShortReq:el=>{const cid=el.dataset.id,jid=slJobFor(el.dataset.req,el.dataset.line);if(!jid){toast("Couldn't open that role");return}const nn=mCtxNeed({reqId:el.dataset.req,lineId:el.dataset.line});const sc=nn&&mScore(cand(cid),nn.need);slAdd(cid,jid,"rec",sc?sc.why.slice(0,3).join(" · "):"");toast("★ Shortlisted — now in the pipeline");scheduleRender()}
 };
+/* ===== v57 · Candidate documents (quick photo / Aadhaar / resume upload) + advanced AI resume builder — for recruiters ===== */
+function candDocPick(cid,kind){const i=document.createElement("input");i.type="file";i.multiple=(kind==="Aadhaar"||kind==="Resume");i.accept=kind==="Resume"?".pdf,.doc,.docx,image/jpeg,image/png,image/webp":"image/jpeg,image/png,image/webp";i.onchange=()=>{if(i.files&&i.files.length)drUpload("cand",cid,i.files,kind)};i.click()}
+function candDocBar(c){
+  if(store.mode!=="sb")return `<div class="sec"><h5>Candidate documents</h5><div class="muted small">Sign in to the cloud to upload the photo, Aadhaar and resume.</div></div>`;
+  if(SB.noFiles)return `<div class="sec"><h5>Candidate documents</h5><div class="muted small">${S.admin?"One-time setup needed: run 9-drive.sql in Supabase, then refresh.":"The admin has to switch the work drive on first."}</div></div>`;
+  const fs=drFiles("cand",c.id);const has=k=>fs.some(f=>f.kind===k);
+  const chip=(kind,icon,label)=>`<button class="btn sm ${has(kind)?"":"acc"}" data-act="candDoc" data-id="${esc(c.id)}" data-kind="${kind}">${icon} ${label}${has(kind)?" ✓":""}</button>`;
+  return `<div class="sec"><h5>Candidate documents</h5>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${chip("Photo","📷","Photo")}${chip("Aadhaar","🪪","Aadhaar")}${chip("Resume","📄","Resume")}<button class="btn sm" data-act="uplSend" data-id="${esc(c.id)}">📲 Ask on WhatsApp</button>${S.ai?`<button class="btn sm acc" data-act="aiResume" data-id="${esc(c.id)}">✨ Build resume</button>`:""}</div>
+   <div class="small muted" style="margin-top:6px">Tap a button to upload from this laptop, or “Ask on WhatsApp” to let the candidate send their own. Photo and Aadhaar are kept private in the cloud.</div></div>`;
+}
+{const _cd=candDrawer;candDrawer=function(c){const h=_cd.apply(this,arguments);try{const bar=candDocBar(c);const a='<div class="sec"><h5>Details</h5>';if(h.indexOf(a)>=0)return h.replace(a,bar+a)}catch(e){}return h}}
+/* ---------- advanced AI resume builder ---------- */
+async function cvPhoto(cid){try{if(!drReady())return"";const f=drFiles("cand",cid).find(x=>x.kind==="Photo"&&drIsImg(x));if(!f)return"";const r=await SB.c.storage.from("drive").download(f.path);if(r.error||!r.data)return"";return await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result||""));fr.onerror=()=>res("");fr.readAsDataURL(r.data)})}catch(e){return""}}
+async function aiResume(cid){
+  const c=cand(cid);if(!c||!S.ai)return;const ctl=new AbortController();aiState.ctl=ctl;
+  openModal(`<div class="mh"><h3>✨ Build resume — ${esc(c.name||"")}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb" id="cvBody"><div class="small"><span class="spin"></span> Writing a professional resume from ${esc(c.name||"this candidate")}'s details… usually 15–45 seconds.</div></div>`);
+  let photo="";try{photo=await cvPhoto(cid)}catch(e){}
+  try{
+    const r=await S.ai.json(`You are writing a clean, professional one-page resume (CV) for a blue/grey-collar or junior candidate of an Indian staffing agency in Chennai. Use ONLY the facts given — never invent employers, dates, certificates, salaries or achievements. If the resume text already lists employers or education, extract them faithfully; otherwise build a simple honest resume from the fields. Keep language simple and recruiter-friendly.
+
+Name: ${c.name||"?"}
+Role / work: ${c.role||"?"}${(c.otherRoles||[]).length?" (also "+c.otherRoles.join(", ")+")":""}
+Vertical: ${c.vertical||"?"} | Experience: ${c.expYears!=null&&c.expYears!==""?c.expYears+" years":"?"} | Age/Gender: ${c.age||"?"} ${c.gender||""}
+Location: ${c.location||"?"} | Hometown: ${c.hometown||"?"} | Languages: ${(c.languages||[]).join(", ")||"?"}
+Education: ${c.qualification||c.education||"?"} | Current employer: ${c.currentEmployer||"?"} | Expected salary: ${c.expectedSalary?"₹"+c.expectedSalary+"/month":"?"} | Availability: ${c.availability||"?"}
+Documents on file: ${(c.documents||[]).join(", ")||"?"}
+Recruiter notes / skills: ${(c.skills||"none").slice(0,1500)}
+Resume text (if the candidate sent one): ${(c.resumeText||"none").slice(0,6000)}
+
+Reply with ONLY JSON:
+{"headline":"short role headline e.g. Experienced Cook — South Indian & Tandoor",
+ "summary":"2-3 factual sentences in first person-neutral tone",
+ "skills":["5-10 short skills, only what the facts support"],
+ "experience":[{"title":"role","employer":"employer or empty","period":"e.g. 3 years or empty","points":["1-3 short factual duty/achievement lines"]}],
+ "education":["lines, from the facts only"],
+ "strengths":["3-5 short strengths"],
+ "suitableFor":"one line: roles this person suits"}`,{signal:ctl.signal,modelTier:"default"});
+    if(aiState.ctl!==ctl)return;aiState.ctl=null;
+    S.cv={cid,r:r||{},blind:false,photo};cvDraw();
+  }catch(e){if(e&&e.code==="cancelled")return;const b=$("#cvBody");if(b)b.innerHTML=`<div class="banner warn">${esc(aiErrMsg(e))}</div>`}
+}
+function cvContact(){const m=S.cv,c=cand(m.cid)||{},s=mainSet();if(m.blind)return{name:"Candidate "+initials(c.name)+" · Ref "+String(m.cid).slice(-5).toUpperCase(),lines:[`Represented by ${WS[S.ws].name}`,s.companyPhone?"Contact: "+s.companyPhone:""].filter(Boolean)};
+  return{name:c.name||"Candidate",lines:[c.phone?"📞 "+c.phone:"",c.email?"✉ "+c.email:"",c.location?"📍 "+c.location:""].filter(Boolean)}}
+function cvData(){const m=S.cv,c=cand(m.cid)||{},r=m.r||{};const ct=cvContact();
+  return{c,r,ct,headline:r.headline||c.role||"",summary:r.summary||"",skills:(r.skills||[]).filter(Boolean),
+    exp:(Array.isArray(r.experience)?r.experience:[]).filter(x=>x&&(x.title||x.employer||(x.points||[]).length)),
+    edu:(r.education||[]).filter(Boolean),str:(r.strengths||[]).filter(Boolean),suit:r.suitableFor||"",
+    langs:(c.languages||[]),avail:c.availability||"",exp0:c.expYears!=null&&c.expYears!==""?c.expYears+" years":""}}
+function resumeHtml(forPrint){
+  const d=cvData(),m=S.cv;const E=esc;const ws=WS[S.ws].name;
+  const photo=m.photo?`<img src="${m.photo}" alt="" style="width:92px;height:92px;object-fit:cover;border-radius:10px;border:2px solid #fff;flex:none">`:"";
+  const sec=(t,inner)=>inner?`<section style="margin:14px 0 0"><h3 style="font:700 13px/1.3 inherit;letter-spacing:.06em;text-transform:uppercase;color:#1a9c55;margin:0 0 6px;border-bottom:1.5px solid #e3e8f0;padding-bottom:3px">${t}</h3>${inner}</section>`:"";
+  const chips=a=>a.length?`<div style="display:flex;flex-wrap:wrap;gap:6px">${a.map(x=>`<span style="background:#eef4ff;color:#1b2a4a;border-radius:20px;padding:4px 11px;font-size:12.5px">${E(x)}</span>`).join("")}</div>`:"";
+  const exp=d.exp.length?d.exp.map(x=>`<div style="margin-bottom:9px"><div style="font-weight:700">${E(x.title||d.headline||"Role")}${x.employer?` <span style="font-weight:400;color:#5b6472">— ${E(x.employer)}</span>`:""}${x.period?` <span style="color:#8892a0;font-size:12.5px">· ${E(x.period)}</span>`:""}</div>${(x.points||[]).length?`<ul style="margin:4px 0 0;padding-left:18px">${x.points.map(p=>`<li style="margin:2px 0">${E(p)}</li>`).join("")}</ul>`:""}</div>`).join(""):(d.exp0?`<div>${E(d.headline||d.c.role||"")} · ${E(d.exp0)} experience</div>`:"");
+  const body=`<div style="max-width:720px;margin:0 auto;background:#fff;color:#1b2a4a;font:14px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;padding:${forPrint?"34px 38px":"4px 2px"}">
+   <header style="display:flex;gap:16px;align-items:center;border-bottom:3px solid #1b2a4a;padding-bottom:12px">${photo}<div style="flex:1;min-width:0"><div style="font:800 24px/1.1 inherit">${E(d.ct.name)}</div>${d.headline?`<div style="color:#1a9c55;font-weight:600;margin-top:3px">${E(d.headline)}</div>`:""}<div style="color:#5b6472;font-size:12.5px;margin-top:5px">${d.ct.lines.map(E).join(" &nbsp;·&nbsp; ")}</div></div></div>
+   ${sec("Profile",d.summary?`<p style="margin:0">${E(d.summary)}</p>`:"")}
+   ${sec("Key skills",chips(d.skills))}
+   ${sec("Experience",exp)}
+   ${sec("Education",d.edu.length?`<ul style="margin:0;padding-left:18px">${d.edu.map(x=>`<li>${E(x)}</li>`).join("")}</ul>`:"")}
+   <div style="display:flex;gap:24px;flex-wrap:wrap">${d.langs.length?`<div style="flex:1;min-width:160px">${sec("Languages",chips(d.langs))}</div>`:""}${d.str.length?`<div style="flex:1;min-width:160px">${sec("Strengths",`<ul style="margin:0;padding-left:18px">${d.str.map(x=>`<li>${E(x)}</li>`).join("")}</ul>`)}</div>`:""}</div>
+   ${d.avail?sec("Availability",`<p style="margin:0">${E(d.avail)}</p>`):""}
+   <footer style="margin-top:20px;border-top:1px solid #e3e8f0;padding-top:8px;color:#8892a0;font-size:11.5px">Shared by ${E(ws)} · ${new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}${d.suit?` · Suitable for: ${E(d.suit)}`:""}</footer></div>`;
+  if(!forPrint)return body;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resume — ${E(d.ct.name)}</title><style>@media print{@page{margin:12mm}}body{margin:0;background:#f4f6fa}</style></head><body>${body}<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body></html>`;
+}
+function cvText(){const d=cvData();const out=[`*${WS[S.ws].name} — Candidate resume*`,"",`*${d.ct.name}*`,d.headline,...d.ct.lines,""];
+  if(d.summary)out.push(d.summary,"");
+  if(d.skills.length)out.push("*Skills:* "+d.skills.join(", "),"");
+  if(d.exp.length){out.push("*Experience*");d.exp.forEach(x=>{out.push("• "+[x.title,x.employer,x.period].filter(Boolean).join(" — "));(x.points||[]).forEach(p=>out.push("   - "+p))});out.push("")}
+  else if(d.exp0)out.push("*Experience:* "+d.exp0,"");
+  if(d.edu.length)out.push("*Education:* "+d.edu.join("; "),"");
+  if(d.langs.length)out.push("*Languages:* "+d.langs.join(", "));
+  if(d.avail)out.push("*Availability:* "+d.avail);
+  return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+function cvDraw(){const m=S.cv;if(!m)return;const b=$("#cvBody");const html=`<label class="ckline small" style="margin-bottom:10px"><input type="checkbox" class="chk" data-chg="cvBlind" ${m.blind?"checked":""}> <b>Blind resume</b> — hide the name and phone (for sending to a client)</label>
+  <div style="background:#f4f6fa;border-radius:12px;padding:12px;max-height:440px;overflow:auto">${resumeHtml(false)}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-act="cvPrint">🖨 Download / Print (PDF)</button><button class="btn" data-act="cvWa">💬 WhatsApp</button><button class="btn" data-act="cvCopy">📋 Copy text</button>${drReady()?`<button class="btn" data-act="cvSaveFile">📎 Save to files</button>`:""}<button class="btn" data-act="aiResume" data-id="${esc(m.cid)}">↻ Redo</button></div>
+  <p class="small muted" style="margin:8px 0 0">AI writes from the details on file. Always read it once before sending — never let a resume claim experience the candidate doesn't have.</p>`;
+  if(b){b.innerHTML=html}else{openModal(`<div class="mh"><h3>✨ Resume — ${esc((cand(m.cid)||{}).name||"")}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb" id="cvBody">${html}</div>`)}}
+const V57_ACTS={
+  candDoc:el=>candDocPick(el.dataset.id,el.dataset.kind),
+  aiResume:el=>aiResume(el.dataset.id),
+  cvPrint:()=>{const w=window.open("","_blank");if(!w){toast("Allow pop-ups to download the resume");return}w.document.write(resumeHtml(true));w.document.close();w.focus()},
+  cvWa:()=>{const m=S.cv;if(!m)return;const c=cand(m.cid)||{};const ph=digits(c.phone);const u="https://wa.me/"+(ph.length===10&&!m.blind?"91"+ph:"")+"?text="+encodeURIComponent(cvText());const w=WA_OPEN.call(window,u,"_blank","noopener");if(w)toast("WhatsApp opened");},
+  cvCopy:()=>copyText(cvText(),"Resume"),
+  cvSaveFile:async()=>{const m=S.cv;if(!m||!drReady())return;try{const blob=new Blob([resumeHtml(true)],{type:"text/html"});const nm=`Resume - ${(cand(m.cid)||{}).name||"candidate"}.html`.replace(/[\\/]/g," ");await drUpload("cand",m.cid,[new File([blob],nm,{type:"text/html"})],"Resume")}catch(e){toast("Couldn't save the resume file")}}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6127,6 +6217,7 @@ document.addEventListener("change",e=>{
   if(el.name==="role"&&el.closest("#mform")&&$("#cfVx")){const v=roleVertical(el.value);const vs=$("#mform [name=vertical]");if(v&&vs&&vs.value!==v){const cur=cfRead(false);vs.value=v;cfDyn(v,cur.skillsList,cur.extra);cfUpdateMeta()}}
   if(el.dataset.chg==="mqJob"){MQ.jobId=el.value;drawComposer()}
   if(el.dataset.chg==="blind"&&aiState.pf){aiState.pf.blind=el.checked;drawProfile()}
+  if(el.dataset.chg==="cvBlind"&&S.cv){S.cv.blind=el.checked;cvDraw()}
   if(el.dataset.chg==="taskDone"){const t=D().tasks[el.dataset.id];if(t){patch("tasks",t.id,{done:el.checked,doneAt:el.checked?now():null});if(el.checked)toast("Task done ✓")}}
 });
 document.addEventListener("submit",e=>{e.preventDefault();if(e.target.dataset&&e.target.dataset.auth){authSubmit(e.target);return}if(modalSave)modalSave()});
@@ -6639,7 +6730,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
