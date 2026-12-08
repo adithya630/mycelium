@@ -6827,6 +6827,99 @@ function cwBuild(){const m=new Map(),add=(p,r)=>{p=digits(p);if(p.length===10&&!
 callWho=function(ph){ph=digits(ph);if(ph.length<10)return{};const m=(!CW.map||now()-CW.at>4000)?cwBuild():CW.map;const r=m.get(ph);return r?Object.assign({},r):{}};
 {const _p=put;put=function(c){if(c==="candidates"||c==="clients"||c==="enquiries")CW.map=null;return _p.apply(this,arguments)}}
 {const _r=remove;remove=function(c){if(c==="candidates"||c==="clients"||c==="enquiries")CW.map=null;return _r.apply(this,arguments)}}
+/* ===== v73 · Requirements, clearer: one card per role with every pitch detail, deadline, progress and matches; job post + "ask the client" messages; AI capture from a client call ===== */
+const RQB={grp:"",st:"open"};
+const isHomeV=v=>/home care/i.test(String(v||""));
+function rqbItems(){const out=[],T=today(),marks={};
+  listAll("candidates").forEach(c=>marksOf(c).forEach(m=>{if(m.reqId&&m.lineId){const k=m.reqId+"|"+m.lineId;marks[k]=(marks[k]||0)+1}}));
+  list("requirements").forEach(r=>(r.lines||[]).forEach(l=>{if(!l.role)return;const cl=client(l.companyId||r.clientId)||client(r.clientId)||{name:"Client"};
+    const j=l.jobId&&job(l.jobId),A=j?appsFor("jobId",j.id):[],cnt=s=>A.filter(a=>a.stage===s).length;
+    const need=Number(l.openings)||1,placed=Math.min(need,cnt("Placed"));const due=l.joinBy||r.needBy||"",dl=daysLeft(due);
+    const p={list:cnt("Sourced")+cnt("Screened"),sent:cnt("Submitted"),iv:cnt("Interview")+cnt("Offered"),placed,marked:marks[r.id+"|"+l.id]||0};
+    const closed=["Filled","Lost"].includes(r.status)||placed>=need,hold=r.status==="On hold";
+    const hot=!closed&&!hold&&((dl!=null&&dl<=3)||["Urgent","Critical"].includes(r.urgency));
+    out.push({r,l,cl,j,need,p,due,dl,closed,hold,hot,gaps:lineGaps(l),home:isHomeV(l.vertical)})}));
+  return out.sort((a,b)=>(b.hot-a.hot)||(({Critical:0,Urgent:1}[a.r.urgency]??2)-({Critical:0,Urgent:1}[b.r.urgency]??2))||((a.dl??999)-(b.dl??999))||((b.r.receivedAt||0)-(a.r.receivedAt||0)))}
+function rqbDue(x){if(x.dl==null)return"";const t=x.dl<0?Math.abs(x.dl)+" day"+(x.dl===-1?"":"s")+" overdue":x.dl===0?"due today":x.dl===1?"due tomorrow":x.dl+" days left";
+  return`<span class="pill ${x.dl<0?"p-red":x.dl<=3?"p-amber":""}">⏳ ${t}</span>`}
+function rqbWants(l){return[l.gender&&l.gender!=="Any"?l.gender:"",l.ageMin||l.ageMax?(l.ageMin||"?")+"–"+(l.ageMax||"?")+" yrs":"",l.expYears||"",l.qualification||"",(l.languages||[]).length?(l.languages||[]).join("/"):""].filter(Boolean).join(" · ")}
+function rqbCard(x){const{r,l,cl,p,need}=x,pct=Math.round(p.placed/need*100),adm=S.admin||can("client.contact");
+  const steps=[["🏷 Marked",p.marked],["📋 In list",p.list],["📤 Sent",p.sent],["🗓 Interview",p.iv],["✅ Placed",p.placed]];
+  return`<div class="card rqb ${x.hot?"hot":""} ${x.closed?"done":""}">
+   <div class="rqbtop">${r.urgency&&r.urgency!=="Normal"?`<span class="pill ${r.urgency==="Critical"?"p-red":"p-amber"}">${r.urgency==="Critical"?"🔴":"🟠"} ${esc(r.urgency)}</span>`:""}${rqbDue(x)}${x.hold?'<span class="pill">On hold</span>':""}${x.closed?'<span class="pill p-green">Filled</span>':""}<span class="pill" style="margin-left:auto">${esc(VSHORT&&VSHORT[l.vertical]||l.vertical||"")}</span></div>
+   <h4 style="margin:6px 0 2px">${need} × ${esc(l.role)}</h4>
+   <div class="small muted">${esc(cl.name)}${l.location?" · 📍 "+esc(l.location):""}</div>
+   <div class="rqbfacts"><div><small>Salary</small><b>${esc(salText(l))}</b></div><div><small>Timings</small><b>${esc(timingText(l)||"—")}</b></div>${rqbWants(l)?`<div><small>Wanted</small><b>${esc(rqbWants(l))}</b></div>`:""}${l.joinBy?`<div><small>Join by</small><b>${esc(dateTxt(l.joinBy))}</b></div>`:""}</div>
+   ${(l.custom||[]).length?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">${l.custom.slice(0,6).map(c=>`<span class="pill p-brand">${esc(c)}</span>`).join("")}</div>`:""}
+   <div class="rqbbar" title="${p.placed} of ${need} placed"><i style="width:${pct}%"></i></div>
+   <div class="rqbsteps">${steps.map(([t,n])=>`<span class="${n?"on":""}">${t} <b>${n}</b></span>`).join("")}</div>
+   ${x.gaps.length&&!x.closed?`<div class="small" style="color:var(--amber,#b26a00);margin-top:6px">⚠ Still to confirm: ${esc(x.gaps.slice(0,4).join(", "))}${x.gaps.length>4?"…":""}</div>`:""}
+   <div class="rqbbtn"><button class="btn sm ${mLineCount(r.id,l.id)?"acc":"pri"}" data-act="matchLine" data-id="${r.id}" data-line="${l.id}">🎯 ${(()=>{const n=mLineCount(r.id,l.id);return n?n+" match"+(n>1?"es":""):"Find matches"})()}</button><button class="btn sm" data-act="rqbPost" data-id="${r.id}" data-line="${l.id}">📣 Job post</button>${adm&&x.gaps.length&&!x.closed?`<button class="btn sm" data-act="rqbAsk" data-id="${r.id}">❓ Ask client</button>`:""}<button class="btn sm ghost" data-act="req" data-id="${r.id}">Open →</button></div></div>`}
+function rqbBody(){let I=rqbItems();const all=I.filter(x=>!x.closed);
+  const k=(l,v,s,hl)=>`<div class="card kpi ${hl?"hl":""}"><div class="l">${l}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
+  const kp=`<div class="kpis">${k("Open roles",all.filter(x=>!x.hold).length,"",1)}${k("People needed",all.reduce((s,x)=>s+Math.max(0,x.need-x.p.placed),0),"")}${k("Due in 3 days",all.filter(x=>x.dl!=null&&x.dl<=3).length,all.filter(x=>x.dl!=null&&x.dl<0).length?`<span style="color:var(--red)">${all.filter(x=>x.dl!=null&&x.dl<0).length} overdue</span>`:"")}${k("In interviews",all.reduce((s,x)=>s+x.p.iv,0),"")}${k("Placed",I.reduce((s,x)=>s+x.p.placed,0),"all roles")}${k("Missing details",all.filter(x=>x.gaps.length).length,"roles to confirm")}</div>`;
+  const q=(S.f.rq||"").toLowerCase().trim();
+  if(q)I=I.filter(x=>[x.cl.name,x.l.role,x.l.location,x.l.vertical,x.r.contactName].join(" ").toLowerCase().includes(q));
+  if(RQB.grp==="home")I=I.filter(x=>x.home);else if(RQB.grp==="co")I=I.filter(x=>!x.home);
+  if(RQB.st==="open")I=I.filter(x=>!x.closed&&!x.hold);else if(RQB.st==="hold")I=I.filter(x=>x.hold);else if(RQB.st==="done")I=I.filter(x=>x.closed);
+  const ch=(key,v,l)=>`<button type="button" class="chip ${RQB[key]===v?"on":""}" data-act="rqbF" data-k="${key}" data-v="${v}">${l}</button>`;
+  const bar=`<div class="card" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div class="chips" style="margin:0">${ch("grp","","All")}${ch("grp","co","🏢 Company")}${ch("grp","home","🏠 Home care")}</div><span class="muted">·</span><div class="chips" style="margin:0">${ch("st","open","Open")}${ch("st","hold","On hold")}${ch("st","done","Filled")}${ch("st","all","Everything")}</div></div>`;
+  const hot=I.filter(x=>x.hot),rest=I.filter(x=>!x.hot);
+  const grid=a=>`<div class="rqbgrid">${a.map(rqbCard).join("")}</div>`;
+  return kp+bar+(I.length?(hot.length?`<h3 class="rqbh">🔥 Needs attention <span class="muted">(${hot.length})</span></h3>${grid(hot)}`:"")+(rest.length?`<h3 class="rqbh">${RQB.st==="open"?"Open roles":"Roles"} <span class="muted">(${rest.length})</span></h3>${grid(rest)}`:""):`<div class="card empty"><b>No roles here</b>Change the filters above, or add a requirement.</div>`)}
+function rqbWrap(){const V=VIEWS.requirements;if(!V)return false;if(V.__rqb)return true;V.__rqb=1;
+{const _b=V.body;V.body=function(){const tog=`<div class="chips" style="margin:0 0 12px"><button type="button" class="chip ${S.rqView!=="clients"?"on":""}" data-act="rqbView" data-v="roles">🧩 By role</button><button type="button" class="chip ${S.rqView==="clients"?"on":""}" data-act="rqbView" data-v="clients">🏢 By client</button></div>`;
+  if(SB.noReq&&store.mode==="sb")return _b.apply(this,arguments);if(!list("requirements").length)return _b.apply(this,arguments);
+  if(S.rqView==="clients")return tog+_b.apply(this,arguments);try{return tog+rqbBody()}catch(e){return tog+_b.apply(this,arguments)}}}
+{const _a=V.actions;V.actions=function(){const h=_a.apply(this,arguments);return(S.ai&&can("req.edit")?`<button class="btn" data-act="rqbFromCall">📞 From a client call</button>`:"")+h}}
+return true}
+if(!rqbWrap())setTimeout(rqbWrap,0);
+{const st=document.createElement("style");st.textContent=`.rqbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:18px}
+.rqb{padding:14px 16px;display:flex;flex-direction:column}.rqb.hot{border-left:4px solid #e8590c}.rqb.done{opacity:.7}.rqb h4{font-size:17px}
+.rqbtop{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.rqbh{margin:6px 0 10px;font-size:15px}
+.rqbfacts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:10px}.rqbfacts small{display:block;color:var(--muted,#667);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.rqbfacts b{font-size:13.5px;font-weight:600}
+.rqbbar{height:6px;border-radius:6px;background:rgba(44,68,130,.12);margin-top:12px;overflow:hidden}.rqbbar i{display:block;height:100%;background:#1a9c55;border-radius:6px}
+.rqbsteps{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted,#889)}.rqbsteps .on{color:var(--text,#1b2a4a)}.rqbsteps b{font-weight:700}
+.rqbbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:12px}`;document.head.appendChild(st)}
+/* 📣 job post for candidates — no client name, no fees, no client phone */
+function rqbPostText(r,l){const sal=l.salaryMin||l.salaryMax?`₹${Number(l.salaryMin||l.salaryMax).toLocaleString("en-IN")}${l.salaryMax&&l.salaryMin?"–"+Number(l.salaryMax).toLocaleString("en-IN"):""} per month`:"";
+  const lines=[`*Job opening — ${l.role}*${Number(l.openings)>1?` (${l.openings} posts)`:""}`,l.location?`📍 ${l.location}`:"",sal?`💰 ${sal}`:"",timingText(l)?`🕘 ${timingText(l)}`:"",rqbWants(l)?`👤 ${rqbWants(l)}`:"",(l.custom||[]).length?`✅ ${l.custom.join(", ")}`:"",l.joinBy?`📅 Joining by ${dateTxt(l.joinBy)}`:"",""
+    ,"Interested? Reply to this message with your name, age, area and experience — or register here: https://sporemanpower.com/register.html","— Spore Manpower"];
+  return lines.filter((x,i)=>x!==""||i===lines.length-3).join("\n")}
+function rqbPostOpen(rid,lid){const r=D().requirements[rid],l=r&&(r.lines||[]).find(x=>x.id===lid);if(!l)return;const t=rqbPostText(r,l);
+  openModal(`<div class="mh"><h3>📣 Job post — ${esc(l.role)}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><p class="small muted" style="margin-top:0">Ready for WhatsApp status, groups, Facebook or job portals. The client's name, phone and fees are never included.</p>
+   <textarea id="rqbPostTx" class="inp" rows="12" style="width:100%">${esc(t)}</textarea><div id="rqbPostMsg" class="small muted" style="margin-top:6px"></div></div>
+   <div class="mf" style="flex-wrap:wrap">${S.ai?`<button class="btn acc" data-act="rqbPostAi" data-id="${esc(rid)}" data-line="${esc(lid)}">✨ Tamil + English with AI</button>`:""}<button class="btn" data-act="rqbPostCopy">📋 Copy</button><button class="btn pri" data-act="rqbPostWa">💬 Open WhatsApp</button></div>`)}
+async function rqbPostAi(el){const r=D().requirements[el.dataset.id],l=r&&(r.lines||[]).find(x=>x.id===el.dataset.line);if(!l||!S.ai)return;const m=$("#rqbPostMsg");el.disabled=true;if(m)m.innerHTML='<span class="spin"></span> Writing…';
+  try{const o=await S.ai.json(`Write a short, friendly WhatsApp job post for blue/grey-collar candidates in Chennai for a staffing agency, in BOTH Tamil (first) and simple English (second). Use only these facts, never invent any, never mention the employer's name, fees or phone. Keep emojis light. End with: "Reply with your name, age, area and experience — or register: https://sporemanpower.com/register.html — Spore Manpower".
+Facts: ${JSON.stringify({role:l.role,openings:l.openings,area:l.location,salary:salText(l),timings:timingText(l),wanted:rqbWants(l),benefits:l.custom||[],joinBy:l.joinBy||"",notes:l.notes||""})}
+Reply with ONLY JSON: {"text":"the full post"}`,{modelTier:"quick"});
+    const t=$("#rqbPostTx");if(o&&o.text&&t)t.value=String(o.text);if(m)m.textContent="Check it once, then copy or open WhatsApp."}catch(e){if(m)m.textContent="AI could not write it now — the plain version above is ready."}finally{el.disabled=false}}
+/* ❓ ask the client for missing details */
+function rqbAskOpen(rid){const r=D().requirements[rid];if(!r)return;const cl=client(r.clientId)||{};const g=reqGaps(r).filter(x=>!/which client|who asked/.test(x));
+  const t=`Hello ${r.contactName||cl.contactName||""}, this is ${S.me} from Spore Manpower about your staff requirement. To send the right candidates quickly, please confirm:\n`+g.slice(0,8).map((x,i)=>`${i+1}. ${x.replace(/^line (\d+): /,(m,n)=>{const l=(r.lines||[])[Number(n)-1];return l?l.role+" — ":""})}`).join("\n")+`\nThank you!`;
+  const ph=digits(r.contactPhone||cl.contactPhone||"");
+  openModal(`<div class="mh"><h3>❓ Ask the client</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><textarea id="rqbAskTx" class="inp" rows="10" style="width:100%">${esc(t)}</textarea></div>
+   <div class="mf"><button class="btn" data-act="rqbAskCopy">📋 Copy</button>${ph.length===10?`<button class="btn pri" data-act="rqbAskWa" data-ph="${ph}">💬 Send on WhatsApp</button>`:""}</div>`)}
+/* 📞 AI capture from a client call: the call's transcript fills a new requirement */
+function rqbCallsWithText(){return list("callevents").filter(e=>e.ai&&Array.isArray(e.ai.turns)&&e.ai.turns.length&&(e.at||0)>now()-14*DAY).map(e=>({e,w:callWho(e.phone||"")})).filter(x=>x.w.kind==="client"||x.w.kind==="enq"||!x.w.kind).sort((a,b)=>(b.e.at||0)-(a.e.at||0)).slice(0,20)}
+function rqbFromCallOpen(){const C=rqbCallsWithText();
+  openModal(`<div class="mh"><h3>📞 Requirement from a client call</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><p class="small muted" style="margin-top:0">Pick a recent Spore-line call. The AI reads what was said and fills a new requirement — roles, openings, salary, timings, area. You check it before saving.</p>
+   ${C.length?C.map(x=>`<div class="row" style="padding:8px 0"><div class="grow"><b>${esc(x.w.name||x.e.phone||"Unknown")}</b> <span class="small muted">${esc(dtTxt(x.e.at))} · ${x.e.dur?lnHm(x.e.dur):""}</span><div class="small muted">${esc(String((x.e.ai.turns[0]||{}).t||"").slice(0,90))}…</div></div><button class="btn sm pri" data-act="rqbFromCallGo" data-id="${esc(x.e.id)}">✨ Use this call</button></div>`).join(""):`<div class="banner info" style="display:block">No client calls with a transcript yet. After a client call on the Spore line, the AI transcript appears within a minute and the call shows up here. You can also use <b>✨ Paste &amp; fill</b> with a WhatsApp message, photo or PDF.</div>`}</div>`)}
+function rqbFromCallGo(id){const e=D().callevents[id];if(!e||!e.ai)return;const w=callWho(e.phone||"");const t=e.ai.turns.map(t=>`[Speaker ${t.sp}] ${t.t}`).join("\n").slice(0,9000);
+  closeModal();reqNew(w.kind==="client"?w.id:"",{channel:"Phone call",contactPhone:digits(e.phone||""),notes:"Captured from the call on "+dtTxt(e.at)});
+  setTimeout(()=>{try{rqAiDialog();const ta=$("#aiTxt");if(ta){ta.value="Phone call transcript between our recruiter and a client (speakers may be mixed up):\n"+t;rqAiGo()}}catch(x){}},120)}
+const V73_ACTS={
+  rqbView:el=>{S.rqView=el.dataset.v==="clients"?"clients":"roles";scheduleRender()},
+  rqbF:el=>{RQB[el.dataset.k]=el.dataset.v;scheduleRender()},
+  rqbPost:el=>rqbPostOpen(el.dataset.id,el.dataset.line),rqbPostAi,
+  rqbPostCopy:()=>{const t=$("#rqbPostTx");if(t)copyText(t.value,"Job post")},
+  rqbPostWa:()=>{const t=$("#rqbPostTx");if(t)window.open("https://wa.me/?text="+encodeURIComponent(t.value),"_blank","noopener")},
+  rqbAsk:el=>rqbAskOpen(el.dataset.id),
+  rqbAskCopy:()=>{const t=$("#rqbAskTx");if(t)copyText(t.value,"Message")},
+  rqbAskWa:el=>{const t=$("#rqbAskTx");if(t)window.open("https://wa.me/91"+el.dataset.ph+"?text="+encodeURIComponent(t.value),"_blank","noopener")},
+  rqbFromCall:()=>rqbFromCallOpen(),rqbFromCallGo:el=>rqbFromCallGo(el.dataset.id)
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7526,7 +7619,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
