@@ -5854,6 +5854,94 @@ const V54_ACTS={
   regLinkSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{regLink:el.dataset.v==="myc"?"myc":""}));toast("Registration link: "+regLinkUrl());scheduleRender()},
   regMissSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{regMiss:el.dataset.v==="on"}));scheduleRender()}
 };
+/* ===== v56 · Shortlist: AI + rules auto-shortlist for a requirement, recruiter shortlist, candidate→requirement reverse match, provenance ===== */
+function slMark(id,by,reason){const a=D().apps[id];if(!a)return;const ch={sl:true,slBy:by||"rec",slAt:now(),updatedAt:now()};if(reason)ch.slReason=String(reason).slice(0,200);if(a.stage==="Sourced")ch.stage="Screened";patch("apps",id,ch)}
+function slAdd(cid,jid,by,reason){const id=cid+"__"+jid;const existed=!!D().apps[id];if(!existed)addApp(cid,jid,true);slMark(id,by,reason);return !existed}
+function slJobFor(reqId,lineId){const r=reqById(reqId);if(!r)return null;const l=(r.lines||[]).find(y=>y.id===lineId);if(!l)return null;return (l.jobId&&job(l.jobId))?l.jobId:reqMakeJob(reqId,lineId)}
+function slOpenings(x){if(x.jobId){const j=job(x.jobId);return Number(j&&j.openings)||1}const r=x.reqId&&reqById(x.reqId);const l=r&&(r.lines||[]).find(y=>y.id===x.lineId);return Number(l&&l.openings)||1}
+function slLineSummary(reqId,lineId){const r=reqById(reqId);if(!r)return"";const l=(r.lines||[]).find(y=>y.id===lineId);const j=l&&l.jobId&&job(l.jobId);if(!j)return"";const ap=appsFor("jobId",j.id).filter(a=>a.sl&&a.stage!=="Rejected");if(!ap.length)return"";const ai=ap.filter(a=>a.slBy==="ai").length,rec=ap.length-ai;return `<div class="small muted" style="margin-top:4px">★ Shortlisted: <b>${ap.length}</b>${ai?` · ✨ ${ai} by AI`:""}${rec?` · 👤 ${rec} by you`:""}</div>`}
+function slAuto(x){
+  const nn=mCtxNeed(x);if(!nn){toast("Couldn't read that role");return}
+  if(!nn.need.fams.size&&!nn.need.famsWide.size&&nn.need.role.length<3){toast("Add the role first, then auto-shortlist");return}
+  let jid=x.jobId;if(!jid&&x.reqId){const r=reqById(x.reqId);const l=r&&(r.lines||[]).find(y=>y.id===x.lineId);jid=l&&l.jobId&&job(l.jobId)?l.jobId:null}
+  const skip=jid?new Set(appsFor("jobId",jid).map(a=>a.candidateId)):null;
+  const res=mRun(nn.need,skip);
+  const want=Math.max(5,Math.min(15,slOpenings(x)*3));
+  const pre=res.filter(r=>mShown(r)&&r.s>=55).slice(0,want);
+  const sel=new Set((pre.length?pre:res.filter(mShown).slice(0,Math.min(want,res.length))).map(r=>r.c.id));
+  S.sl={x,who:nn.who,title:nn.need.title,need:nn.need,pool:res.slice(0,30),sel,ai:null,want};slDraw();
+}
+function slDraw(){
+  const m=S.sl;if(!m)return;const order=m.ai?m.ai.map(a=>m.pool.find(r=>r.c.id===a.id)).filter(Boolean):m.pool;
+  const row=r=>{const c=r.c,ai=m.ai&&m.ai.find(z=>z.id===c.id),sc=ai?ai.score:r.s,on=m.sel.has(c.id),col=sc>=70?"var(--green)":sc>=55?"var(--amber)":"var(--muted)";
+    const tag=r.mis?' <span class="pill p-amber">different setting</span>':r.far?' <span class="pill p-amber">outstation</span>':r.rel?' <span class="pill">related</span>':"";
+    return `<label class="row" style="align-items:flex-start;cursor:pointer"><input type="checkbox" class="chk" data-act="slPick" data-id="${esc(c.id)}" ${on?"checked":""} style="margin-top:3px">
+      <span class="score" style="color:${col};min-width:30px">${sc}</span>
+      <span class="grow" style="min-width:0"><b>${esc(c.name||"?")}</b> <span class="small muted">${[c.age?c.age+"y":"",c.gender||"",c.location||""].filter(Boolean).join(" · ")}</span>${tag}
+       <div class="small" style="color:var(--green)">${esc((ai&&ai.reason?[ai.reason]:r.why).slice(0,3).join(" · "))}</div>${(ai&&ai.concern)||r.con.length?`<div class="small" style="color:var(--amber)">${esc(ai&&ai.concern?ai.concern:r.con.slice(0,2).join(" · "))}</div>`:""}</span></label>`};
+  openModal(`<div class="mh"><h3>⚡ Auto-shortlist — ${esc(m.title)}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb">
+   <div class="small muted" style="margin-top:0;margin-bottom:8px">${m.who?esc(m.who)+" · ":""}Tick the people to shortlist — they go to the pipeline as <b>Screened</b> (shortlisted).${S.ai?" Or let AI choose the best.":""}</div>
+   <div class="chips" style="margin:0 0 8px">${S.ai?`<button class="btn sm ${m.ai?"acc on":"acc"}" id="slAiBtn" data-act="slAi">✨ ${m.ai?"AI chose — undo":"Let AI choose"}</button>`:""}<button class="btn sm" data-act="slAll">Select all</button><button class="btn sm" data-act="slNone">Clear</button></div>
+   <div id="slStat" class="small"></div>
+   ${order.length?order.slice(0,30).map(row).join(""):'<p class="muted small">No matching candidates yet. Add more people to the database, or open "Find matches" and widen the filters.</p>'}
+   </div><div class="mf"><button class="btn" data-act="closeModal">Cancel</button><button class="btn pri" data-act="slGo">Shortlist ${m.sel.size} ${m.sel.size===1?"person":"people"}</button></div>`);
+}
+function slGo(){
+  const m=S.sl;if(!m)return;const ids=[...m.sel];if(!ids.length){toast("Tick at least one person");return}
+  let jid=m.x.jobId,made=false;if(!jid){jid=slJobFor(m.x.reqId,m.x.lineId);made=!!jid}
+  if(!jid){toast("Create the job for this role first");return}
+  let n=0;ids.forEach(id=>{const ai=m.ai&&m.ai.find(z=>z.id===id);const r=m.pool.find(p=>p.c.id===id);const why=ai?ai.reason:(r?r.why.slice(0,3).join(" · "):"");if(slAdd(id,jid,ai?"ai":"rec",why))n++});
+  log(`Shortlisted ${ids.length} for ${m.title}${m.ai?" (AI-assisted)":""}`,{jobId:jid});
+  S.sl=null;closeModal();toast(`✓ Shortlisted ${ids.length} ${ids.length===1?"person":"people"}${made?" · job created":""}${n<ids.length?" ("+(ids.length-n)+" already in pipeline)":""}`);scheduleRender();
+}
+async function slAi(){
+  const m=S.sl;if(!m||!S.ai)return;
+  if(m.ai){m.ai=null;m.sel=new Set(m.pool.filter(r=>mShown(r)&&r.s>=55).slice(0,m.want).map(r=>r.c.id));slDraw();return}
+  const pool=m.pool.slice(0,30);if(!pool.length)return;const b=$("#slAiBtn");if(b){b.disabled=true;b.textContent="✨ Choosing…"}
+  const st=$("#slStat");if(st)st.innerHTML=`<span class="spin"></span> AI is choosing the best ${m.want} from ${pool.length} candidates… usually 15–45 seconds.`;
+  const n=m.need;const rows=pool.map((r,i)=>{const c=r.c;return `${i+1} | ${c.name} | ${c.role||"?"}${(c.otherRoles||[]).length?" (also "+c.otherRoles.slice(0,3).join(", ")+")":""} | ${c.gender||"?"} ${c.age||"?"} | ${c.location||"?"} | ${c.expYears!=null&&c.expYears!==""?c.expYears+"y":"?"} exp | ${c.expectedSalary?"₹"+c.expectedSalary:"?"} | ${(c.languages||[]).join("/")||"?"}`}).join("\n");
+  const ctl=new AbortController();aiState.ctl=ctl;
+  try{
+    const r=await S.ai.json(`You are a senior recruiter at ${WS[S.ws].name}, a staffing agency in Chennai, India. Choose the best candidates to SHORTLIST for this requirement — at most ${m.want}, only genuinely suitable people.
+
+REQUIREMENT: ${n.title}${m.who?" | client: "+m.who:""} | location: ${n.location||"?"} | salary ₹${n.salaryMin||"?"}–₹${n.salaryMax||"?"}/month | openings ${n.openings}${n.gender?" | "+n.gender+" only":""}${n.stay?" | live-in (stay)":""}
+
+CANDIDATES (row | name | role | gender age | area | experience | expected salary/month | languages):
+${rows}
+
+Judge role fit, relevant experience, commute from their area to the job location (Chennai geography), salary vs budget, gender and live-in needs, languages. Reply with ONLY JSON: {"ranked":[{"row":number,"score":0-100,"reason":"one short sentence why they fit","concern":"short concern or empty string"}]} — best first, at most ${m.want}, leave out poor fits.`,{signal:ctl.signal,modelTier:"default"});
+    if(aiState.ctl!==ctl)return;aiState.ctl=null;
+    const ranked=(r&&Array.isArray(r.ranked)?r.ranked:[]).map(x=>({p:pool[Number(x.row)-1],score:Math.max(0,Math.min(100,Number(x.score)||0)),reason:String(x.reason||"").slice(0,200),concern:String(x.concern||"").slice(0,160)})).filter(x=>x.p);
+    if(!ranked.length){const s2=$("#slStat");if(s2)s2.innerHTML='<div class="banner warn" style="margin:0">AI did not find clear fits — pick manually below.</div>';const bb=$("#slAiBtn");if(bb){bb.disabled=false;bb.textContent="✨ Let AI choose"}return}
+    m.ai=ranked.map(x=>({id:x.p.c.id,score:x.score,reason:x.reason,concern:x.concern}));m.sel=new Set(m.ai.map(a=>a.id));slDraw();
+  }catch(e){if(e&&e.code==="cancelled")return;const s2=$("#slStat");if(s2)s2.innerHTML=`<div class="banner warn" style="margin:0">${esc(aiErrMsg(e))}</div>`;const bb=$("#slAiBtn");if(bb){bb.disabled=false;bb.textContent="✨ Let AI choose"}}
+}
+/* candidate → open requirements this person fits (incl. related), with one-tap shortlist */
+function candReqFits(c){
+  if((c.status||"Active")!=="Active")return[];const out=[];
+  list("requirements").forEach(r=>{if(["Filled","Lost"].includes(r.status))return;
+    (r.lines||[]).forEach(l=>{if(!l.role)return;const nn=mCtxNeed({reqId:r.id,lineId:l.id});if(!nn)return;const sc=mScore(c,nn.need);if(!sc||sc.s<45)return;
+      const j=l.jobId&&job(l.jobId);out.push({reqId:r.id,lineId:l.id,r,l,sc,who:nn.who,inPipe:j&&!!D().apps[c.id+"__"+j.id]})})});
+  return out.sort((a,b)=>(a.inPipe-b.inPipe)||(b.sc.s-a.sc.s)).slice(0,6);
+}
+function candReqSection(c){
+  let fits;try{fits=candReqFits(c)}catch(e){return""}if(!fits.length)return"";
+  return `<div class="sec"><h5>Fits these open requirements (${fits.length})</h5>${fits.map(f=>{const s=f.sc.s,col=s>=70?"var(--green)":s>=55?"var(--amber)":"var(--muted)";
+    return `<div class="row"><span class="score" style="color:${col};min-width:28px">${s}</span><div class="grow" style="min-width:0"><a href="#" data-act="req" data-id="${esc(f.reqId)}" class="b">${esc(f.who||"Client")} — ${esc(f.l.role)}</a><div class="small" style="color:var(--green)">${esc(f.sc.why.slice(0,2).join(" · "))}${f.sc.rel?' <span class="pill">related</span>':""}${f.sc.mis?' <span class="pill p-amber">different setting</span>':""}</div></div>${f.inPipe?'<span class="pill p-green">✓ shortlisted</span>':`<button class="btn sm pri" data-act="candShortReq" data-id="${esc(c.id)}" data-req="${esc(f.reqId)}" data-line="${esc(f.lineId)}">★ Shortlist</button>`}</div>`}).join("")}</div>`;
+}
+{const _cd=candDrawer;candDrawer=function(c){const h=_cd.apply(this,arguments);try{const sec=candReqSection(c);if(sec&&h.indexOf('<div class="sec"><h5>Jobs (')>=0)return h.replace('<div class="sec"><h5>Jobs (',sec+'<div class="sec"><h5>Jobs (')}catch(e){}return h}}
+{const _rd=reqDrawer;reqDrawer=function(r){const h=_rd.apply(this,arguments);try{return h.replace(/<button class="btn sm ?[^"]*" data-act="matchLine" data-id="([^"]+)" data-line="([^"]+)">[^<]*<\/button>/g,(mm,rid,lid)=>mm+`<button class="btn sm pri" data-act="slAuto" data-id="${rid}" data-line="${lid}" style="margin-left:6px">⚡ Auto-shortlist</button>`+slLineSummary(rid,lid))}catch(e){}return h}}
+{const _mp=matchPick;matchPick=function(el){const m=S.mt;const id=el&&el.dataset?el.dataset.id:"";_mp.apply(this,arguments);try{const jid=m&&m.x&&m.x.jobId;if(id&&jid){const ai=m&&m.ai&&m.ai.find(z=>z.id===id);slMark(id+"__"+jid,ai?"ai":"rec",ai?ai.reason:"")}}catch(e){}}}
+{const _md=matchDraw;matchDraw=function(){_md.apply(this,arguments);try{const m=S.mt;if(!m||!(m.x.jobId||m.x.reqId))return;const mf=document.querySelector("#modal .mf");if(mf&&!mf.querySelector('[data-act="slAutoHere"]')){const b=document.createElement("button");b.className="btn pri";b.setAttribute("data-act","slAutoHere");b.textContent="⚡ Auto-shortlist";mf.insertBefore(b,mf.firstChild)}}catch(e){}}}
+const V56_ACTS={
+  slAuto:el=>slAuto(el.dataset.line?{reqId:el.dataset.id,lineId:el.dataset.line}:{jobId:el.dataset.id}),
+  slAutoHere:()=>{if(S.mt)slAuto(S.mt.x)},
+  slAi,slGo,
+  slPick:el=>{const m=S.sl;if(!m)return;if(el.checked)m.sel.add(el.dataset.id);else m.sel.delete(el.dataset.id);const b=document.querySelector('#modal .mf [data-act="slGo"]');if(b)b.textContent=`Shortlist ${m.sel.size} ${m.sel.size===1?"person":"people"}`},
+  slAll:()=>{const m=S.sl;if(!m)return;(m.ai?m.ai.map(a=>a.id):m.pool.map(r=>r.c.id)).forEach(id=>m.sel.add(id));slDraw()},
+  slNone:()=>{const m=S.sl;if(!m)return;m.sel.clear();slDraw()},
+  candShortReq:el=>{const cid=el.dataset.id,jid=slJobFor(el.dataset.req,el.dataset.line);if(!jid){toast("Couldn't open that role");return}const nn=mCtxNeed({reqId:el.dataset.req,lineId:el.dataset.line});const sc=nn&&mScore(cand(cid),nn.need);slAdd(cid,jid,"rec",sc?sc.why.slice(0,3).join(" · "):"");toast("★ Shortlisted — now in the pipeline");scheduleRender()}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6551,7 +6639,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
