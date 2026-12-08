@@ -6032,6 +6032,45 @@ const V57_ACTS={
   cvCopy:()=>copyText(cvText(),"Resume"),
   cvSaveFile:async()=>{const m=S.cv;if(!m||!drReady())return;try{const blob=new Blob([resumeHtml(true)],{type:"text/html"});const nm=`Resume - ${(cand(m.cid)||{}).name||"candidate"}.html`.replace(/[\\/]/g," ");await drUpload("cand",m.cid,[new File([blob],nm,{type:"text/html"})],"Resume")}catch(e){toast("Couldn't save the resume file")}}
 };
+/* ===== v58 · after-call journey stage (HelloLeads-style) tuned to Spore's recruitment flow, for all services ===== */
+const CSTAGE=[["Talked","p-blue"],["Interested","p-green"],["Shortlisted","p-violet"],["Interview call","p-amber"],["Interviewed","p-amber"],["Selected","p-green"],["Placed","p-blue"],["On hold",""],["Not interested",""],["Rejected","p-red"]];
+const CSTAGE_COL={};CSTAGE.forEach(([o,c])=>CSTAGE_COL[o]=c);
+function cstageApply(cid,stage,opts){
+  const c=cand(cid);if(!c)return;const t=now();
+  if(!stage){patch("candidates",cid,{cstage:"",updatedAt:t});return}
+  patch("candidates",cid,{cstage:stage,cstageAt:t,updatedAt:t});
+  log("📍 Stage: "+stage,{candidateId:cid,kind:"stage"});
+  const ap=appsFor("candidateId",cid).filter(a=>job(a.jobId)&&a.stage!=="Rejected").sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  let msg="Stage set: "+stage,quiet=false;
+  try{
+    if(stage==="Shortlisted"){let fits=[];try{fits=candReqFits(c)}catch(e){}const f=fits.find(x=>!x.inPipe);
+      if(f){const jid=slJobFor(f.reqId,f.lineId);if(jid){slAdd(cid,jid,"rec","Shortlisted from call");msg="Shortlisted for "+(f.who||"client")+" — "+f.l.role}}
+      else if(ap){slMark(ap.id,"rec","Shortlisted from call");msg="Shortlisted in "+(job(ap.jobId)||{}).title}
+      else msg="Marked shortlisted — open the candidate to pick a requirement"}
+    else if(stage==="Interview call"){if(can("task.edit"))put("tasks",uid("t"),{title:"Interview: "+(c.name||c.phone||""),due:isoDay(now()+DAY),owner:S.me,done:false,createdAt:t,candidateId:cid,kind:"meeting"});if(ap&&STAGES.indexOf(ap.stage)<STAGES.indexOf("Interview"))moveApp(ap.id,"Interview");msg="Interview step added — WhatsApp the invite from the candidate's page"}
+    else if(stage==="Interviewed"){if(ap&&STAGES.indexOf(ap.stage)<STAGES.indexOf("Interview"))moveApp(ap.id,"Interview")}
+    else if(stage==="Selected"){if(ap&&STAGES.indexOf(ap.stage)<STAGES.indexOf("Offered"))moveApp(ap.id,"Offered")}
+    else if(stage==="Placed"){if(ap){moveApp(ap.id,"Placed");quiet=true}else{patch("candidates",cid,{status:"Placed",updatedAt:t});msg="Marked placed"}}
+    else if(stage==="On hold"){if(can("task.edit"))put("tasks",uid("t"),{title:"Follow up: "+(c.name||c.phone||""),due:isoDay(now()+7*DAY),owner:S.me,done:false,createdAt:t,candidateId:cid});msg="On hold — follow-up added for next week"}
+    else if(stage==="Not interested"){patch("candidates",cid,{callOutcome:"Not interested",updatedAt:t})}
+  }catch(e){}
+  if(!quiet&&!(opts&&opts.quiet))toast("✓ "+msg);
+}
+function candStageLine(c){
+  const cur=c.cstage||"";
+  return `<div class="sec" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h5 style="margin:0">Journey stage</h5>${cur?`<span class="pill ${CSTAGE_COL[cur]||""}">${esc(cur)}</span>`:""}<select class="inp" data-chg="cstageSet" data-id="${esc(c.id)}" style="max-width:190px"><option value="">— Not set —</option>${CSTAGE.map(([o])=>`<option value="${esc(o)}" ${cur===o?"selected":""}>${esc(o)}</option>`).join("")}</select>${c.cstageAt?`<span class="small muted">updated ${ago(c.cstageAt)}</span>`:""}</div>`;
+}
+{const _cd=candDrawer;candDrawer=function(c){const h=_cd.apply(this,arguments);try{const a='<div class="sec"><h5>Details</h5>';if(h.indexOf(a)>=0)return h.replace(a,candStageLine(c)+a)}catch(e){}return h}}
+{const _lo=lnDispoOpen;lnDispoOpen=function(){const r=_lo.apply(this,arguments);try{const el=$("#lnDispo"),d=LN.dispo;if(!el||!d)return r;const w=d.phone?callWho(d.phone):{};if(w.kind!=="cand"||el.querySelector("#ldStage"))return r;
+  const ta=el.querySelector("#ldNote");const lbl=ta?ta.previousElementSibling:null;
+  const chips=CSTAGE.map(([o])=>`<button class="chip ${d.cstage===o?"on":""}" data-act="ldStage" data-v="${esc(o)}">${esc(o)}</button>`).join("");
+  const html=`<div id="ldStage"><div class="small" style="font-weight:600;margin-bottom:5px">Next stage <span class="muted" style="font-weight:400">(optional — moves ${esc(String(w.name||"this candidate").split(" ")[0])} along the pipeline)</span></div><div class="chips" style="margin-bottom:10px">${chips}</div></div>`;
+  if(lbl)lbl.insertAdjacentHTML("beforebegin",html);else{const box=el.querySelector(".ldbox");if(box)box.insertAdjacentHTML("beforeend",html)}
+ }catch(e){}return r}}
+{const _sv=lnDispoSave;lnDispoSave=function(){const d=LN.dispo;const w=d&&d.phone?callWho(d.phone):{};const cid=w.kind==="cand"?w.id:"";const stage=d&&d.cstage;const r=_sv.apply(this,arguments);try{if(stage&&cid&&LN.dispo===null)cstageApply(cid,stage)}catch(e){}return r}}
+const V58_ACTS={
+  ldStage:el=>{const d=LN.dispo;if(!d)return;d.cstage=d.cstage===el.dataset.v?"":el.dataset.v;document.querySelectorAll("#ldStage .chip").forEach(c=>c.classList.toggle("on",!!d.cstage&&c.dataset.v===d.cstage))}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6218,6 +6257,7 @@ document.addEventListener("change",e=>{
   if(el.dataset.chg==="mqJob"){MQ.jobId=el.value;drawComposer()}
   if(el.dataset.chg==="blind"&&aiState.pf){aiState.pf.blind=el.checked;drawProfile()}
   if(el.dataset.chg==="cvBlind"&&S.cv){S.cv.blind=el.checked;cvDraw()}
+  if(el.dataset.chg==="cstageSet"){cstageApply(el.dataset.id,el.value);scheduleRender()}
   if(el.dataset.chg==="taskDone"){const t=D().tasks[el.dataset.id];if(t){patch("tasks",t.id,{done:el.checked,doneAt:el.checked?now():null});if(el.checked)toast("Task done ✓")}}
 });
 document.addEventListener("submit",e=>{e.preventDefault();if(e.target.dataset&&e.target.dataset.auth){authSubmit(e.target);return}if(modalSave)modalSave()});
@@ -6730,7 +6770,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
