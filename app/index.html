@@ -6112,6 +6112,68 @@ const V59_ACTS={
   sfBusyDrop:()=>{const nx=S.sfNext;S.sfNext=null;sfBusyHide();sfClear(false);if(nx)S.capFill={phone:nx.phone,fields:nx.fields,source:nx.source,at:now()};const f=$("#sporeFrame");if(f)f.src="register.html?rec=1&t="+now();toast("Old entry discarded — loading the new caller")},
   sfBusyX:()=>{S.sfNext=null;sfBusyHide()}
 };
+/* ===== v60 · calling suggestions (which of our requirements this caller fits) + mark a candidate for a client ===== */
+const marksOf=c=>Array.isArray(c&&c.marks)?c.marks:[];
+function mkLines(){const out=[];list("requirements").forEach(r=>{if(["Filled","Lost"].includes(r.status))return;(r.lines||[]).forEach(l=>{if(!l.role)return;const cl=client(l.companyId||r.clientId)||{};out.push({reqId:r.id,lineId:l.id,clientId:cl.id||r.clientId,who:cl.name||"Client",role:l.role,openings:Number(l.openings)||1,location:l.location||""})})});return out}
+function markAdd(cid,m){const c=cand(cid);if(!c||!can("cand.edit"))return false;const cur=marksOf(c);
+  if(cur.some(x=>x.clientId===m.clientId&&String(x.lineId||"")===String(m.lineId||"")))return false;
+  patch("candidates",cid,{marks:cur.concat([Object.assign({id:uid("mk"),by:S.me,at:now()},m)]).slice(-12),updatedAt:now()});
+  const cl=client(m.clientId)||{};log("🏷 Marked for "+(cl.name||"a client")+(m.role?" — "+m.role:""),{candidateId:cid,clientId:m.clientId,kind:"mark"});return true}
+function markRemove(cid,mid){const c=cand(cid);if(!c||!can("cand.edit"))return;patch("candidates",cid,{marks:marksOf(c).filter(x=>x.id!==mid),updatedAt:now()})}
+function markPills(c,small){const mk=marksOf(c);if(!mk.length)return"";
+  return mk.map(m=>`<span class="pill p-violet" style="margin:0 4px 4px 0">🏷 ${esc((client(m.clientId)||{}).name||"Client")}${m.role?" · "+esc(m.role):""}${small?"":` <a href="#" data-act="markRm" data-id="${esc(c.id)}" data-mk="${esc(m.id)}" title="Remove" style="text-decoration:none">✕</a>`}</span>`).join("")}
+function markOpen(cid){
+  const c=cand(cid);if(!c){toast("Save the candidate first, then mark them for a client");return}
+  let fits=[];try{fits=candReqFits(c)}catch(e){}
+  const sc={};fits.forEach(f=>sc[f.reqId+"|"+f.lineId]=f.sc.s);
+  const L=mkLines().sort((a,b)=>(sc[b.reqId+"|"+b.lineId]||0)-(sc[a.reqId+"|"+a.lineId]||0)||String(a.who).localeCompare(String(b.who)));
+  const mk=marksOf(c),has=(cl,ln)=>mk.some(x=>x.clientId===cl&&String(x.lineId||"")===String(ln||""));
+  const cls=can("client.view")?list("clients").filter(x=>!x.archived).sort((a,b)=>String(a.name).localeCompare(String(b.name))):[];
+  openModal(`<div class="mh"><h3>🏷 Mark ${esc(c.name||"this candidate")} for a client</h3><button class="x" data-act="closeModal">×</button></div><div class="mb">
+   <p class="small muted" style="margin-top:0">Marking keeps this person aside for that client. It does not add them to the pipeline — use <b>★ Shortlist</b> for that.</p>
+   ${mk.length?`<div class="fsec">Already marked for</div><div style="margin-bottom:10px">${markPills(c)}</div>`:""}
+   <div class="fsec">Our live requirements${fits.length?" — best matches first":""}</div>
+   ${L.length?`<div class="card" style="padding:0;max-height:300px;overflow:auto">${L.slice(0,40).map(x=>{const s=sc[x.reqId+"|"+x.lineId];const on=has(x.clientId,x.lineId);
+     return `<div class="row" style="padding:8px 12px">${s?`<span class="score" style="min-width:26px;color:${s>=70?"var(--green)":s>=55?"var(--amber)":"var(--muted)"}">${s}</span>`:'<span style="min-width:26px"></span>'}<div class="grow" style="min-width:0"><div class="b">${esc(x.who)} — ${esc(x.role)}</div><div class="small muted">${x.openings}× ${esc(x.location||"—")}</div></div>${on?'<span class="pill p-violet">✓ marked</span>':`<button class="btn sm pri" data-act="markPick" data-id="${esc(c.id)}" data-req="${esc(x.reqId)}" data-line="${esc(x.lineId)}" data-cl="${esc(x.clientId)}" data-role="${esc(x.role)}">🏷 Mark</button>`}</div>`}).join("")}</div>`:`<div class="muted small">No live requirements yet.</div>`}
+   ${cls.length?`<div class="fsec" style="margin-top:14px">Or a client without a requirement</div><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="inp" id="mkCl" style="flex:1;min-width:200px"><option value="">Choose a client…</option>${cls.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select><button class="btn pri" data-act="markClient" data-id="${esc(c.id)}">🏷 Mark</button></div>`:""}
+   <div class="fsec" style="margin-top:14px">Note (optional)</div><input class="inp" id="mkNote" maxlength="80" placeholder="Why this person suits them">
+   </div><div class="mf"><button class="btn pri" data-act="closeModal">Done</button></div>`);
+}
+/* suggestions on the call card */
+function capFits(K){const c=K.id?cand(K.id):Object.assign({id:"",status:"Active"},K.fields||{});
+  if(!c||(!c.role&&!c.vertical))return[];try{return candReqFits(c).slice(0,3)}catch(e){return[]}}
+{const _cb=capBox;capBox=function(){const r=_cb.apply(this,arguments);try{
+  const el=$("#capCard"),K=S.capCard;if(!el||!K||el.querySelector("#capFit"))return r;
+  const c=K.id?cand(K.id):null,fits=capFits(K);let h='<div id="capFit">';
+  if(c&&marksOf(c).length)h+=`<div style="margin-top:8px">${markPills(c,true)}</div>`;
+  if(fits.length){h+=`<div class="small b" style="margin-top:9px">Matches our requirements</div>`+fits.map(f=>{const s=f.sc.s,col=s>=70?"var(--green)":s>=55?"var(--amber)":"var(--muted)";
+    return `<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><span class="score" style="min-width:26px;color:${col}">${s}</span><span class="grow small" style="min-width:0"><b>${esc(f.who||"Client")}</b> — ${esc(f.l.role)}${f.l.location?` <span class="muted">· ${esc(f.l.location)}</span>`:""}</span>${f.inPipe?'<span class="pill p-green">✓</span>':c?`<button class="btn sm pri" data-act="candShortReq" data-id="${esc(c.id)}" data-req="${esc(f.reqId)}" data-line="${esc(f.lineId)}" title="Shortlist for this requirement">★</button>`:""}</div>`}).join("");}
+  else h+=`<div class="small muted" style="margin-top:8px">No open requirement matches this person yet.</div>`;
+  if(c)h+=`<div style="margin-top:8px"><button class="btn sm" data-act="markOpen" data-id="${esc(c.id)}">🏷 Mark for a client</button></div>`;
+  el.insertAdjacentHTML("beforeend",h+"</div>");
+ }catch(e){}return r}}
+/* candidate drawer: marked-for block */
+{const _cd=candDrawer;candDrawer=function(c){const h=_cd.apply(this,arguments);try{const a='<div class="sec"><h5>Details</h5>';if(h.indexOf(a)<0)return h;
+  const sec=`<div class="sec"><h5>Marked for a client</h5>${marksOf(c).length?`<div style="margin-bottom:8px">${markPills(c)}</div>`:'<div class="muted small" style="margin-bottom:8px">Not marked for anyone yet.</div>'}<button class="btn sm" data-act="markOpen" data-id="${esc(c.id)}">🏷 Mark for a client</button></div>`;
+  return h.replace(a,sec+a)}catch(e){return h}}}
+/* client drawer: who has been marked for this client */
+{const _cl=clientDrawer;clientDrawer=function(c){const h=_cl.apply(this,arguments);try{
+  const L=list("candidates").map(x=>({x,m:marksOf(x).filter(m=>m.clientId===c.id)})).filter(y=>y.m.length).sort((a,b)=>(b.m[0].at||0)-(a.m[0].at||0));
+  if(!L.length)return h;const a='<div class="sec"><h5>Timeline';if(h.indexOf(a)<0)return h;
+  const sec=`<div class="sec"><h5>Candidates marked for this client (${L.length})</h5>${L.slice(0,25).map(y=>`<div class="row">${av(y.x.name,28)}<div class="grow" style="min-width:0"><a href="#" class="b" data-act="cand" data-id="${esc(y.x.id)}">${esc(y.x.name||"")}</a><div class="small muted">${esc([y.x.role,y.x.location].filter(Boolean).join(" · "))}${y.m[0].role?" · for "+esc(y.m[0].role):""} · by ${esc(y.m[0].by||"")} ${ago(y.m[0].at)}</div></div></div>`).join("")}</div>`;
+  return h.replace(a,sec+a)}catch(e){return h}}}
+/* requirement line: how many are marked for that role */
+{const _sls=slLineSummary;slLineSummary=function(reqId,lineId){const h=_sls.apply(this,arguments);try{
+  const n=list("candidates").filter(c=>marksOf(c).some(m=>m.reqId===reqId&&String(m.lineId)===String(lineId))).length;
+  if(n)return h+`<div class="small" style="margin-top:3px"><span class="pill p-violet">🏷 ${n} marked for this role</span></div>`}catch(e){}return h}}
+const V60_ACTS={
+  candShortReq:el=>{const r=V56_ACTS.candShortReq(el);try{capBox()}catch(e){}return r},
+  markOpen:el=>markOpen(el.dataset.id),
+  markPick:el=>{const note=($("#mkNote")||{}).value||"";if(markAdd(el.dataset.id,{clientId:el.dataset.cl,reqId:el.dataset.req,lineId:el.dataset.line,role:el.dataset.role,note:note.trim().slice(0,80)})){toast("🏷 Marked");markOpen(el.dataset.id);try{capBox()}catch(e){}scheduleRender()}else toast("Already marked for this role")},
+  markClient:el=>{const s=$("#mkCl"),note=($("#mkNote")||{}).value||"";if(!s||!s.value){toast("Choose a client first");return}
+    if(markAdd(el.dataset.id,{clientId:s.value,note:note.trim().slice(0,80)})){toast("🏷 Marked");markOpen(el.dataset.id);try{capBox()}catch(e){}scheduleRender()}else toast("Already marked for this client")},
+  markRm:el=>{markRemove(el.dataset.id,el.dataset.mk);try{capBox()}catch(e){}if($("#modal")&&$("#modal").innerHTML.indexOf("Mark ")>=0)markOpen(el.dataset.id);scheduleRender()}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6811,7 +6873,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
