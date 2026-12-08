@@ -86,7 +86,7 @@ async function endpoints(env, fresh) {
   const out = [];
   for (let off = 0; off < 100; off += 20) {
     const r = await plivo(env, 'GET', '/Endpoint/?limit=20&offset=' + off); const objs = (r.data && r.data.objects) || [];
-    objs.forEach((e) => { if (String(e.alias || '').startsWith('myc-')) out.push({ username: e.username, alias: e.alias, id: e.endpoint_id }); });
+    objs.forEach((e) => { if (String(e.alias || '').startsWith('myc-')) out.push({ username: e.username, alias: e.alias, id: e.endpoint_id, reg: String(e.sip_registered || ''), app: String(e.application || '').split('/').filter(Boolean).pop() || '' }); });
     if (objs.length < 20) break;
   }
   mem.eps = out; mem.epsAt = Date.now(); return out;
@@ -163,11 +163,11 @@ async function answer(req, env, base, url, step) {
     return XML(rec + '<Dial callerId="' + (line ? aliasNumber(line.alias, env) : ourNumber(env)) + '" timeout="45"><Number>' + dest + '</Number></Dial>');
   }
   console.log('answer', JSON.stringify({ hook: step || 'answer', From, To, dir: String(f.get('Direction') || ''), cfg: rt.m || 'all' }));
-  const all = await endpoints(env), to = digits(To).slice(-10), own = all.filter((e) => aliasNumber(e.alias, env).slice(-10) === to), everyone = own.length ? own : all; // a number rings its own recruiter(s); if none is assigned it rings everyone
-  console.log('lines', JSON.stringify({ all: all.map((e) => e.alias), own: own.length }));
+  const all = await endpoints(env, step !== 'after'), to = digits(To).slice(-10), own = all.filter((e) => aliasNumber(e.alias, env).slice(-10) === to), everyone = own.length ? own : all; // a number rings its own recruiter(s); if none is assigned it rings everyone
+  console.log('lines', JSON.stringify({ all: all.map((e) => [e.alias, e.username, e.reg, e.app]), own: own.length }));
   if (!all.length) return XML(voicemail(base));
   if (step === 'after') { // the ring ended: answered → done; nobody picked up → voice message
-    console.log('ring ended', JSON.stringify({ status: String(f.get('DialStatus') || ''), cause: String(f.get('DialHangupCause') || '') }));
+    { const o = {}; for (const [k, v] of f.entries()) if (/Dial|BLeg|Hangup|Cause/i.test(k)) o[k] = String(v).slice(0, 100); console.log('ring ended', JSON.stringify(o)); }
     if (String(f.get('DialStatus') || '') === 'completed') return XML('<Hangup/>');
     return XML(voicemail(base));
   }
