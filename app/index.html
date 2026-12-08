@@ -6770,6 +6770,30 @@ const V69_ACTS={
   mLists:()=>{if(mMode()!=="crm")return V52_ACTS.mLists();const L=M_CRM_LISTS();openModal(`<div class="mh"><h3>Client lists</h3><button class="x" data-act="closeModal">×</button></div><div class="mb" style="padding:8px">${L.map(([k,l,n])=>`<div class="mcard" style="margin-bottom:8px;${(S.mCList||"all")===k?"background:#dbe4ee":""}" data-act="mPick" data-v="${esc(k)}">${mAv(l,44)}<div class="mmid"><div class="mname" style="font-size:16px">${esc(l)}</div></div><div class="mcnt">${n}</div></div>`).join("")}</div>`)},
   mPick:el=>{if(mMode()==="crm"){S.mCList=el.dataset.v;S.mN=40;closeModal();scheduleRender();return}return V52_ACTS.mPick(el)}
 };
+/* ===== v70 · Phones call with the phone's own number only (no Spore line). Stronger recruiter privacy: numbers hidden in boxes and the Spore form too, no calling clients, no numbers on a phone. ===== */
+const MOB=!!APP||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||"");
+if(MOB){LN.url="";try{if(lsget("myc_dial")==="phonelink")lsset("myc_dial","line")}catch(e){}}
+const PH_IN='input[type="tel"],input[inputmode="tel"],input[name*="hone" i],input[data-desk*="hone" i],input[data-k*="hone" i],input[id*="hone" i],input[data-f*="hone" i]';
+const REC_CSS=`.recPh{-webkit-text-security:disc!important;text-security:disc!important}`;
+function recCopyGuard(doc){if(doc.__recCG)return;doc.__recCG=1;["copy","cut","dragstart"].forEach(ev=>doc.addEventListener(ev,e=>{if(!recLock())return;const t=e.target;if(t&&t.classList&&t.classList.contains("recPh")){e.preventDefault();try{e.clipboardData&&e.clipboardData.setData("text/plain","")}catch(x){}}},true))}
+function recMaskDoc(doc){if(!doc||!doc.body)return;
+  if(!doc.getElementById("recCss")){const s=doc.createElement("style");s.id="recCss";s.textContent=REC_CSS;(doc.head||doc.body).appendChild(s)}
+  doc.querySelectorAll(PH_IN).forEach(i=>{if(!i.classList.contains("recPh")&&String(i.value||"").replace(/\D/g,"").length>=10)i.classList.add("recPh")});
+  recCopyGuard(doc)}
+function recPrivacySweep(){const rec=recLock();document.body.classList.toggle("myc-mob",MOB);if(!rec)return;
+  try{recMaskDoc(document)}catch(e){}
+  document.querySelectorAll("iframe").forEach(f=>{try{const d=f.contentDocument;if(!d||!d.body)return;recMaskDoc(d);maskIn(d.body)}catch(e){}})}
+setInterval(recPrivacySweep,700);setTimeout(recPrivacySweep,200);
+/* recruiters never call or WhatsApp clients or enquiries */
+const recIsClientPh=ph=>{ph=digits(ph);if(ph.length!==10)return false;const w=callWho(ph);return w.kind==="client"||w.kind==="enq"};
+window.addEventListener("click",e=>{if(!recLock())return;const a=e.target instanceof Element&&e.target.closest("a[href]");if(!a)return;const h=a.getAttribute("href")||"";let ph="";
+  if(/^tel:/i.test(h))ph=h.slice(4);else{const p=waParse(h);if(p)ph=p.ph}if(!ph)return;
+  if(MOB){e.preventDefault();e.stopImmediatePropagation();toast("Calls and WhatsApp are made from the Mycelium laptop — numbers stay hidden on the phone.");return}
+  if(recIsClientPh(ph)){e.preventDefault();e.stopImmediatePropagation();toast("Client calls are handled by the owner.")}},true);
+{const _d=lnDial;lnDial=function(ph){if(recLock()&&recIsClientPh(ph)){toast("Client calls are handled by the owner.");return false}return _d.apply(this,arguments)}}
+{const st=document.createElement("style");st.textContent=REC_CSS+`
+body.myc-rec.myc-mob a[href^="tel:"],body.myc-rec.myc-mob a[href*="wa.me"],body.myc-rec.myc-mob a[href*="whatsapp"],body.myc-rec.myc-mob .mcall{display:none!important}
+body.myc-mob [data-act="plMode"],body.myc-mob .addonLink{display:none!important}`;document.head.appendChild(st)}
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
