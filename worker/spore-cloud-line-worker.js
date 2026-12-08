@@ -62,10 +62,21 @@ async function appId(env, origin) {
   const want = { answer_url: base + '/answer', answer_method: 'POST', hangup_url: base + '/hangup', hangup_method: 'POST' };
   const list = await plivo(env, 'GET', '/Application/?limit=20');
   const hit = ((list.data && list.data.objects) || []).find((a) => a.app_name === name);
-  if (hit) { if (String(hit.answer_url || '').split('?')[0] !== want.answer_url || hit.hangup_url !== want.hangup_url) await plivo(env, 'POST', '/Application/' + hit.app_id + '/', want); return (mem.appId = String(hit.app_id)); } // the part after ? holds the incoming-call routing and is kept
+  if (hit) { if (String(hit.answer_url || '').split('?')[0] !== want.answer_url || hit.hangup_url !== want.hangup_url) await plivo(env, 'POST', '/Application/' + hit.app_id + '/', want); await linkNumber(env, String(hit.app_id)); return (mem.appId = String(hit.app_id)); } // the part after ? holds the incoming-call routing and is kept
   const made = await plivo(env, 'POST', '/Application/', { app_name: name, ...want });
   if (!made.ok || !made.data.app_id) throw new Error('Plivo did not create the application (' + made.status + ')');
+  await linkNumber(env, String(made.data.app_id));
   return (mem.appId = String(made.data.app_id));
+}
+/** Calls to the Spore number must reach this server: point the number at our Plivo application (only the main number). */
+async function linkNumber(env, app) {
+  try {
+    const num = ourNumber(env); if (!num || mem.linked === app + num) return;
+    const r = await plivo(env, 'GET', '/Number/' + num + '/');
+    const cur = String((r.data && r.data.application) || '');
+    if (r.ok && !cur.includes('/' + app + '/')) await plivo(env, 'POST', '/Number/' + num + '/', { app_id: app });
+    mem.linked = app + num;
+  } catch (e) { /* calls out still work; incoming waits for the next try */ }
 }
 
 /** All Mycelium calling lines (one per approved user who has gone online at least once). */
