@@ -7,5 +7,6 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "keep_vars": true,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   "vars": { "PLIVO_NUMBER": "918065539005", "REC_NOTICE": "off" }
 }

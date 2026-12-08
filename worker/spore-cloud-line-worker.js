@@ -74,7 +74,8 @@ async function linkNumber(env, app) {
     const num = ourNumber(env); if (!num || mem.linked === app + num) return;
     const r = await plivo(env, 'GET', '/Number/' + num + '/');
     const cur = String((r.data && r.data.application) || '');
-    if (r.ok && !cur.includes('/' + app + '/')) await plivo(env, 'POST', '/Number/' + num + '/', { app_id: app });
+    console.log('linkNumber', JSON.stringify({ num, app, get: r.status, cur }));
+    if (r.ok && !cur.includes('/' + app + '/')) { const u = await plivo(env, 'POST', '/Number/' + num + '/', { app_id: app }); console.log('linkNumber update', u.status, JSON.stringify(u.data).slice(0, 300)); }
     mem.linked = app + num;
   } catch (e) { /* calls out still work; incoming waits for the next try */ }
 }
@@ -158,9 +159,12 @@ async function answer(req, env, base, url, step) {
     const rec = '<Record action="' + xmlEsc(base + '/recorded') + '" method="POST" redirect="false" startOnDialAnswer="true" maxLength="7200" fileFormat="mp3"/>';
     return XML(rec + '<Dial callerId="' + (line ? aliasNumber(line.alias, env) : ourNumber(env)) + '" timeout="45"><Number>' + dest + '</Number></Dial>');
   }
+  console.log('answer', JSON.stringify({ hook: step || 'answer', From, To, dir: String(f.get('Direction') || ''), cfg: rt.m || 'all' }));
   const all = await endpoints(env), to = digits(To).slice(-10), own = all.filter((e) => aliasNumber(e.alias, env).slice(-10) === to), everyone = own.length ? own : all; // a number rings its own recruiter(s); if none is assigned it rings everyone
+  console.log('lines', JSON.stringify({ all: all.map((e) => e.alias), own: own.length }));
   if (!all.length) return XML(speak('Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '. We will call you back shortly.'));
   if (step === 'next') { // the chosen recruiter did not pick up: try everyone else
+    console.log('dial result', JSON.stringify({ status: String(f.get('DialStatus') || ''), hangup: String(f.get('DialHangupCause') || '') }));
     if (String(f.get('DialStatus') || '') === 'completed') return XML('<Hangup/>');
     const rest = all.filter((e) => !lineOf(all, String(rt.p || '')).includes(e));
     return XML((rest.length ? ring(env, base, q, rest, From, uuid, 25) : '') + speak(SORRY));
