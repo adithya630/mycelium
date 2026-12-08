@@ -6524,6 +6524,105 @@ const V66_ACTS={
   fuRemSave,
   fuNotif:()=>{try{Notification.requestPermission().then(p=>{toast(p==="granted"?"Desktop reminders are on":"Reminders will show inside Mycelium only");scheduleRender()})}catch(e){}}
 };
+/* ===== v67 · Recruiter activity (owner/admin): who each recruiter called, what happened, what else they did, insights and a full call log ===== */
+{const i=ROUTES.findIndex(r=>r[0]==="reports");ROUTES.splice(i<0?ROUTES.length:i,0,["team","Recruiter activity",'<circle cx="8" cy="8" r="3.2"/><path d="M2.5 20c0-3.4 2.5-6 5.5-6s5.5 2.6 5.5 6"/><path d="M15 13l2.5 2.5L22 11"/>'])}
+const tmCan=()=>store.mode!=="sb"||S.admin||can("activity.all");
+{const _al=allowed;allowed=function(r){if(r==="team")return tmCan();return _al.apply(this,arguments)}}
+const TM={who:"",per:"1",log:"all",show:60};
+function tmRange(){const t0=new Date(today()+"T00:00").getTime();
+  if(TM.per==="y")return{from:t0-DAY,to:t0,label:"yesterday",one:true};
+  if(TM.per==="1")return{from:t0,to:t0+DAY,label:"today",one:true};
+  const d=Number(TM.per)||7;return{from:t0-(d-1)*DAY,to:t0+DAY,label:"last "+d+" days",one:false}}
+function tmPeople(){const s=new Set();try{(SB.profiles||[]).filter(p=>p.active!==false&&p.name).forEach(p=>s.add(p.name))}catch(e){}
+  list("callevents").forEach(e=>{if(e.owner)s.add(e.owner)});if(S.me)s.add(S.me);return[...s].filter(Boolean)}
+const tmT=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+const tmDT=(t,one)=>one?tmT(t):new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short"})+" "+tmT(t);
+function tmStats(R,who){const inR=t=>t>=R.from&&t<R.to,me=x=>!who||x===who;
+  const ev=list("callevents").filter(e=>inR(e.at||0)&&!e.excl&&(who?e.owner===who:true));
+  const o={ev,out:0,inc:0,miss:0,conn:0,outConn:0,secs:0,people:new Set(),noted:0,oc:{},hours:{},first:0,last:0,gap:null,interested:0};
+  ev.forEach(e=>{const ph=digits(e.phone);if(ph)o.people.add(ph);
+    if(e.dir==="out")o.out++;else if(e.dir==="missed")o.miss++;else o.inc++;
+    const c=e.dir!=="missed"&&(e.dur||0)>0;if(c){o.conn++;o.secs+=e.dur;if(e.dir==="out")o.outConn++}
+    if(e.noted)o.noted++;if(e.outcome){o.oc[e.outcome]=(o.oc[e.outcome]||0)+1;if(e.outcome==="Interested")o.interested++}
+    if(e.dir!=="missed"){const h=new Date(e.at).getHours();const b=o.hours[h]||(o.hours[h]={n:0,c:0});b.n++;if(c)b.c++;if(!o.first||e.at<o.first)o.first=e.at;if(e.at>o.last)o.last=e.at}});
+  if(R.one){const ts=ev.filter(e=>e.dir!=="missed").map(e=>e.at).sort((a,b)=>a-b);const d0=new Date(R.from),w0=new Date(d0).setHours(10,0,0,0),w1=Math.min(new Date(d0).setHours(19,0,0,0),now());
+    const pts=[w0,...ts.filter(t=>t>w0&&t<w1),w1];let best=null;for(let i=1;i<pts.length;i++){const g=pts[i]-pts[i-1];if(g>=45*60e3&&(!best||g>best.g))best={g,a:pts[i-1],b:pts[i]}}if(w1>w0)o.gap=best}
+  const act=list("activity").filter(a=>inR(a.at||0)&&a.by&&me(a.by)&&!a.auto);
+  o.actOther=act.filter(a=>a.kind!=="call");
+  o.ivFixed=act.filter(a=>a.kind==="stage"&&/Interview call/.test(a.text||"")).length;
+  o.shortl=act.filter(a=>(a.kind==="stage"&&/Shortlisted/.test(a.text||""))||/shortlist/i.test(a.text||"")).length;
+  o.wa=act.filter(a=>/WhatsApp/i.test(a.text||"")).length;
+  o.added=list("candidates").filter(c=>inR(c.createdAt||0)&&me(c.enteredBy||c.owner)&&(c.enteredBy||c.owner)).length;
+  const T=list("tasks").filter(t=>t.owner&&me(t.owner)&&t.kind!=="meeting");
+  o.doneT=T.filter(t=>t.done&&inR(t.doneAt||0)).length;
+  o.overT=T.filter(t=>!t.done&&(t.dueAt?t.dueAt<now()-30*60e3:t.due&&t.due<today())).length;
+  o.placed=list("apps").filter(a=>a.stage==="Placed"&&inR(a.placedAt||0)&&me((cand(a.candidateId)||{}).owner)).length;
+  // missed calls → how fast they were called back (by anyone, or by this person)
+  const outs=list("callevents").filter(e=>e.dir==="out"&&e.phone);const missed=list("callevents").filter(e=>e.dir==="missed"&&inR(e.at||0)&&!e.excl&&e.phone&&(!who||e.owner===who));
+  let ret=0,lag=0,open=[];missed.forEach(m=>{const p=digits(m.phone);const back=outs.filter(x=>digits(x.phone)===p&&x.at>m.at).sort((a,b)=>a.at-b.at)[0];if(back){ret++;lag+=back.at-m.at}else open.push(m)});
+  o.missTot=missed.length;o.missRet=ret;o.missLag=ret?lag/ret:0;o.missOpen=open;
+  o.shortNotes=ev.filter(e=>e.noted&&(e.dur||0)>=60&&String(e.note||"").trim().length<12).length;
+  o.unnoted=ev.filter(e=>e.dir!=="missed"&&(e.dur||0)>0&&!e.noted&&now()-(e.endAt||e.at||0)>20*60e3).length;
+  return o}
+function tmInsights(o,R,prev){const L=[];const rate=o.out?Math.round(o.outConn/o.out*100):0;
+  if(prev&&prev.out>=5&&o.out){const pr=Math.round(prev.outConn/prev.out*100);if(rate<=pr-15)L.push(["red",`Connect rate fell to ${rate}% (was ${pr}% the period before). Try other hours or send the registration link first.`]);if(rate>=pr+15)L.push(["green",`Connect rate up to ${rate}% (was ${pr}%).`])}
+  if(prev&&prev.out>=10&&o.out<prev.out*.6&&!R.one)L.push(["amber",`Calls made dropped: ${o.out} vs ${prev.out} the period before.`]);
+  if(o.gap)L.push(["amber",`No calls between ${tmT(o.gap.a)} and ${tmT(o.gap.b)} (${Math.round(o.gap.g/60e3)} min) during working hours.`]);
+  if(o.missOpen.length)L.push(["red",`${o.missOpen.length} missed call${o.missOpen.length>1?"s":""} not called back yet.`]);
+  if(o.missRet&&o.missLag>2*3600e3)L.push(["amber",`Missed calls are called back after ${lnHm(o.missLag/1000)} on average — under 30 minutes wins more candidates.`]);
+  if(o.overT)L.push(["red",`${o.overT} follow-up${o.overT>1?"s":""} overdue.`]);
+  if(o.unnoted)L.push(["amber",`${o.unnoted} connected call${o.unnoted>1?"s":""} without an after-call note.`]);
+  if(o.shortNotes>=3)L.push(["amber",`${o.shortNotes} calls over a minute have very short notes.`]);
+  if(o.conn>=5&&o.interested===0)L.push(["amber","No “Interested” outcome from "+o.conn+" conversations — check the jobs being offered or the pitch."]);
+  if(o.conn&&o.secs/o.conn<45)L.push(["amber",`Average conversation is only ${lnHm(o.secs/o.conn)} — calls may be ending before details are taken.`]);
+  if(o.interested>=3)L.push(["green",`${o.interested} candidates said interested.`]);
+  if(o.ivFixed)L.push(["green",`${o.ivFixed} interview${o.ivFixed>1?"s":""} fixed.`]);
+  if(!L.length&&o.ev.length)L.push(["green","Steady work — nothing needs attention."]);
+  return L}
+function tmPrevRange(R){const len=R.to-R.from;return{from:R.from-len,to:R.from,one:R.one}}
+function tmKpis(o){const rate=o.out?Math.round(o.outConn/o.out*100):0;const k=(l,v,s,hl)=>`<div class="card kpi ${hl?"hl":""}"><div class="l">${l}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
+  return`<div class="kpis">${k("Calls made",o.out,o.inc?o.inc+" incoming answered":"",1)}${k("Connected",o.conn,o.out?rate+"% of calls made":"")}${k("Talk time",lnHm(o.secs),o.conn?"avg "+lnHm(o.secs/o.conn):"")}${k("People reached",o.people.size,o.first?"first "+tmT(o.first)+" · last "+tmT(o.last):"")}
+   ${k("Interested",o.interested,o.ivFixed?o.ivFixed+" interview"+(o.ivFixed>1?"s":"")+" fixed":"")}${k("Candidates added",o.added,o.wa?o.wa+" WhatsApp sent":"")}${k("Follow-ups done",o.doneT,o.overT?`<span style="color:var(--red)">${o.overT} overdue</span>`:"none overdue")}${k("Missed calls",o.missTot,o.missTot?o.missRet+" called back"+(o.missRet?" · avg "+lnHm(o.missLag/1000):""):"")}</div>`}
+function tmHours(o){const hs=[];for(let h=8;h<=21;h++)hs.push(h);const mx=Math.max(1,...hs.map(h=>(o.hours[h]||{}).n||0));
+  return`<div class="card"><div class="hd"><h3>When they called</h3><span class="small muted">dark = connected</span></div><div class="bd"><div style="display:flex;gap:6px;align-items:flex-end;height:140px">${hs.map(h=>{const b=o.hours[h]||{n:0,c:0};return`<div style="flex:1;text-align:center;font-size:11px"><div class="muted">${b.n||""}</div><div style="height:${b.n/mx*100}px;background:rgba(44,68,130,.22);border-radius:4px 4px 0 0;position:relative;overflow:hidden" title="${b.n} calls · ${b.c} connected"><div style="position:absolute;bottom:0;left:0;right:0;height:${b.n?b.c/b.n*100:0}%;background:var(--brand,#2c4482)"></div></div><div class="muted">${h>12?h-12:h}${h>=12?"p":"a"}</div></div>`}).join("")}</div></div></div>`}
+function tmOutcomes(o){const it=Object.entries(o.oc).sort((a,b)=>b[1]-a[1]);if(!it.length)return`<div class="card"><div class="hd"><h3>How calls went</h3></div><div class="bd small muted">No after-call notes in this period.</div></div>`;const mx=Math.max(...it.map(x=>x[1]));
+  const col=k=>/Interested|Details/.test(k)?"var(--green)":/Not interested|Wrong|Not suitable/.test(k)?"var(--red)":/No answer|Busy|Switched|reachable/.test(k)?"#9aa3b2":"var(--accent)";
+  return`<div class="card"><div class="hd"><h3>How calls went</h3></div><div class="bd"><div class="bars">${it.map(([k,v])=>`<div class="bar"><span class="t">${esc(k)}</span><div class="tr"><div class="fl" style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="n">${v}</span></div>`).join("")}</div></div></div>`}
+function tmCompare(R){const P=tmPeople();if(P.length<2)return"";const rows=P.map(p=>({p,o:tmStats(R,p)})).filter(x=>x.o.ev.length||x.o.added||x.o.doneT||x.o.overT);if(!rows.length)return"";
+  return`<div class="card" style="margin-bottom:14px"><div class="hd"><h3>Side by side · ${esc(R.label)}</h3></div><div class="bd" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Recruiter</th><th>Calls</th><th>Connected</th><th>Talk time</th><th>People</th><th>Interested</th><th>Interviews</th><th>Added</th><th>Follow-ups done</th><th>Overdue</th><th>Missed not returned</th><th>Hours</th></tr></thead><tbody>${rows.map(({p,o})=>`<tr><td class="b"><a href="#" data-act="tmWho" data-v="${esc(p)}">${esc(p)}</a></td><td>${o.out}</td><td>${o.conn} <span class="muted small">${o.out?Math.round(o.outConn/o.out*100)+"%":""}</span></td><td>${lnHm(o.secs)}</td><td>${o.people.size}</td><td>${o.interested}</td><td>${o.ivFixed}</td><td>${o.added}</td><td>${o.doneT}</td><td style="${o.overT?"color:var(--red);font-weight:600":""}">${o.overT}</td><td style="${o.missOpen.length?"color:var(--red);font-weight:600":""}">${o.missOpen.length}</td><td class="small muted">${o.first?tmT(o.first)+"–"+tmT(o.last):"—"}</td></tr>`).join("")}</tbody></table></div></div>`}
+function tmLogRows(o){let ev=o.ev.slice().sort((a,b)=>(b.at||0)-(a.at||0));const f=TM.log;
+  if(f==="conn")ev=ev.filter(e=>e.dir!=="missed"&&(e.dur||0)>0);else if(f==="not")ev=ev.filter(e=>e.dir==="out"&&!(e.dur>0));else if(f==="miss")ev=ev.filter(e=>e.dir==="missed");else if(f==="int")ev=ev.filter(e=>e.outcome==="Interested");else if(f==="nonote")ev=ev.filter(e=>e.dir!=="missed"&&(e.dur||0)>0&&!e.noted);
+  return ev}
+function tmLog(o,R){const ev=tmLogRows(o),shown=ev.slice(0,TM.show);
+  const chip=(k,l)=>`<button type="button" class="chip ${TM.log===k?"on":""}" data-act="tmLog" data-v="${k}">${l}</button>`;
+  return`<div class="card" style="margin-top:14px"><div class="hd"><h3>Call log <span class="muted">(${ev.length})</span></h3><div class="right" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><div class="chips" style="margin:0">${chip("all","All")}${chip("conn","Connected")}${chip("not","Not connected")}${chip("miss","Missed")}${chip("int","Interested")}${chip("nonote","No note")}</div><button class="btn sm" data-act="tmCsv">⬇ Excel / CSV</button></div></div>
+   <div class="bd" style="padding:0;overflow:auto">${shown.length?`<table class="tbl"><thead><tr><th>When</th>${TM.who?"":"<th>By</th>"}<th>Who</th><th></th><th>Length</th><th>Outcome</th><th>Note</th><th>Follow-up</th><th></th></tr></thead><tbody>${shown.map(e=>{const w=e.phone?callWho(e.phone):{};const lk=w.kind==="cand"?`<a href="#" data-act="cand" data-id="${esc(w.id)}">${esc(w.name)}</a>`:w.kind==="client"?`<a href="#" data-act="client" data-id="${esc(w.id)}">${esc(w.name)}</a>`:esc(w.name||"");
+     const rec=(e.rec||e.uuid)?`<button class="btn sm" data-act="cvPlay" data-id="${esc(e.id)}" title="Listen">▶</button>`:"";
+     return`<tr><td class="small" style="white-space:nowrap">${tmDT(e.at,R.one)}</td>${TM.who?"":`<td class="small">${esc(e.owner||"—")}</td>`}<td>${lk||""}${lk?"<br>":""}<span class="small muted">${esc(e.phone||"Private")}</span></td><td class="small">${e.dir==="out"?"↗ out":e.dir==="missed"?'<span style="color:var(--red)">✕ missed</span>':"↙ in"}</td><td class="small">${e.dur>0?lnHm(e.dur):'<span class="muted">—</span>'}</td><td>${e.outcome?`<span class="pill ${/Interested|Details/.test(e.outcome)?"p-green":/Not interested|Wrong|Not suitable/.test(e.outcome)?"p-red":""}">${esc(e.outcome)}</span>`:e.dir!=="missed"&&e.dur>0&&!e.noted?'<span class="pill p-amber">no note</span>':""}</td><td class="small" style="max-width:320px">${esc(String(e.note||"").slice(0,180))}</td><td class="small">${e.follow?new Date(e.follow+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}):""}</td><td>${rec}</td></tr>`}).join("")}</tbody></table>${ev.length>shown.length?`<div style="padding:10px;text-align:center"><button class="btn sm" data-act="tmMore">Show ${Math.min(100,ev.length-shown.length)} more</button></div>`:""}`:'<div class="small muted" style="padding:16px">No calls here.</div>'}</div></div>`}
+function tmFeed(o,R){const A=o.actOther.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,80);if(!A.length)return"";
+  return`<div class="card" style="margin-top:14px"><div class="hd"><h3>What else they did</h3><span class="small muted">stages, shortlists, marks, WhatsApp, records</span></div><div class="bd" style="padding:4px 16px;max-height:420px;overflow:auto">${A.map(a=>{const c=a.candidateId&&cand(a.candidateId);return`<div class="row" style="padding:6px 0"><div class="grow small">${esc(a.text||"")}${c?` · <a href="#" data-act="cand" data-id="${esc(c.id)}">${esc(c.name)}</a>`:""}</div><div class="small muted" style="white-space:nowrap">${TM.who?"":esc(a.by)+" · "}${tmDT(a.at,R.one)}</div></div>`}).join("")}</div></div>`}
+function tmMissed(o){if(!o.missOpen.length)return"";return`<div class="card" style="margin-top:14px;border-left:4px solid var(--red)"><div class="hd"><h3>Missed calls not called back <span class="muted">(${o.missOpen.length})</span></h3></div><div class="bd" style="padding:0">${o.missOpen.slice(0,20).map(m=>{const w=callWho(m.phone);const ph=digits(m.phone);return`<div class="row" style="padding:8px 14px"><div class="grow"><b>${esc(w.name||ph)}</b> <span class="small muted">${esc(ph)} · ${ago(m.at)}</span></div>${ph.length===10?`<a class="btn sm pri" href="tel:+91${ph}">📞 Call back</a>`:""}</div>`}).join("")}</div></div>`}
+VIEWS.team={title:()=>"Recruiter activity",sub:()=>"Who each recruiter called, how it went, and what else they did",
+  body(){if(!tmCan())return'<div class="card empty"><b>Only the owner can see this page.</b></div>';
+    const R=tmRange(),P=tmPeople(),o=tmStats(R,TM.who),prev=tmStats(tmPrevRange(R),TM.who),ins=tmInsights(o,R,prev);
+    const pc=(k,l)=>`<button type="button" class="chip ${TM.per===k?"on":""}" data-act="tmPer" data-v="${k}">${l}</button>`;
+    return`<div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div class="chips" style="margin:0">${pc("1","Today")}${pc("y","Yesterday")}${pc("7","7 days")}${pc("30","30 days")}</div><span class="muted">·</span><div class="chips" style="margin:0"><button type="button" class="chip ${!TM.who?"on":""}" data-act="tmWho" data-v="">Everyone</button>${P.map(p=>`<button type="button" class="chip ${TM.who===p?"on":""}" data-act="tmWho" data-v="${esc(p)}">${esc(p)}</button>`).join("")}</div></div>
+    ${tmKpis(o)}
+    ${ins.length?`<div class="card" style="margin-bottom:14px"><div class="hd"><h3>💡 What stands out · ${esc(TM.who||"everyone")} · ${esc(R.label)}</h3></div><div class="bd" style="display:flex;flex-direction:column;gap:6px">${ins.map(([c,t])=>`<div class="small" style="padding:7px 10px;border-radius:8px;border-left:4px solid ${c==="red"?"var(--red)":c==="green"?"var(--green)":"#e0a100"};background:${c==="red"?"rgba(214,69,69,.07)":c==="green"?"rgba(26,156,85,.07)":"rgba(224,161,0,.08)"}">${esc(t)}</div>`).join("")}</div></div>`:""}
+    ${TM.who?"":tmCompare(R)}
+    <div class="grid g2">${tmHours(o)}${tmOutcomes(o)}</div>
+    ${tmMissed(o)}${tmLog(o,R)}${tmFeed(o,R)}`}};
+const V67_ACTS={
+  tmPer:el=>{TM.per=el.dataset.v;TM.show=60;scheduleRender()},
+  tmWho:el=>{TM.who=el.dataset.v||"";TM.show=60;if(S.route!=="team")location.hash="#team";scheduleRender()},
+  tmLog:el=>{TM.log=el.dataset.v;TM.show=60;scheduleRender()},
+  tmMore:()=>{TM.show+=100;scheduleRender()},
+  tmCsv:()=>{const R=tmRange(),o=tmStats(R,TM.who),ev=tmLogRows(o).sort((a,b)=>(a.at||0)-(b.at||0));const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+    const rows=[["Date","Time","Recruiter","Name","Phone","Direction","Seconds","Outcome","Note","Follow-up"]].concat(ev.map(e=>{const w=e.phone?callWho(e.phone):{};const d=new Date(e.at);return[isoDay(e.at),d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}),e.owner||"",w.name||"",e.phone||"",e.dir||"",e.dur||0,e.outcome||"",e.note||"",e.follow||""]}));
+    downloadFile("calls-"+(TM.who||"everyone").replace(/[^A-Za-z0-9]+/g,"-")+"-"+today()+".csv","﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n"),"text/csv");toast("Downloaded")}
+};
+/* the team table on Reports links into the new page */
+{const _ac=actCard;actCard=function(){const h=_ac.apply(this,arguments);return h?h.replace("<h3>👥 Team activity</h3>",'<h3>👥 Team activity <a class="btn sm" href="#team" style="margin-left:8px">Open recruiter activity →</a></h3>'):h}}
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7223,7 +7322,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
