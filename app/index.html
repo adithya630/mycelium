@@ -6794,6 +6794,28 @@ window.addEventListener("click",e=>{if(!recLock())return;const a=e.target instan
 {const st=document.createElement("style");st.textContent=REC_CSS+`
 body.myc-rec.myc-mob a[href^="tel:"],body.myc-rec.myc-mob a[href*="wa.me"],body.myc-rec.myc-mob a[href*="whatsapp"],body.myc-rec.myc-mob .mcall{display:none!important}
 body.myc-mob [data-act="plMode"],body.myc-mob .addonLink{display:none!important}`;document.head.appendChild(st)}
+/* ===== v71 · Spore line stays connected by itself on laptops (reconnects after sleep, Wi-Fi drops or errors); missed calls carry the caller's voice message ===== */
+const LNW={fails:0,next:0};
+const lnWant=()=>{try{return lnCan()&&!MOB&&!!S.me&&S.me!=="Me"&&sessionStorage.getItem("myc_line_pause")!=="1"}catch(e){return false}};
+{const _st=lnStop;lnStop=function(){const r=_st.apply(this,arguments);try{lsset("myc_line","on");sessionStorage.setItem("myc_line_pause","1")}catch(e){}toast("Spore line paused — it comes back by itself when you reopen Mycelium, or press Go online");return r}}
+{const _s=lnStart;lnStart=function(manual){try{if(manual)sessionStorage.removeItem("myc_line_pause")}catch(e){}const r=_s.apply(this,arguments);
+  Promise.resolve(r).then(()=>{try{if(LN.c&&!LN.c.__mycCC){LN.c.__mycCC=1;LN.c.on("onConnectionChange",o=>{const st=String(o&&(o.state||o.status)||"").toLowerCase();if(/disconnect|offline|fail/.test(st)&&LN.st==="online"&&!LN.call&&!LN.ring){LNW.next=0;lnSet("off")}})}}catch(e){}});return r}}
+function lnWatch(){if(!lnWant()||LN.busy||LN.call||LN.ring)return;if(LN.st==="online"){LNW.fails=0;return}if(now()<LNW.next)return;
+  if(LN.st==="error")LNW.fails++;LNW.next=now()+Math.min(3e5,15e3*Math.pow(2,Math.min(LNW.fails,4)));LN.st="off";try{lnStart()}catch(e){}}
+setInterval(lnWatch,10000);setTimeout(lnWatch,3000);
+window.addEventListener("online",()=>{LNW.next=0;setTimeout(lnWatch,1500)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){LNW.next=0;setTimeout(lnWatch,500)}});
+/* a fresh sign-in to the line every 3 hours keeps the laptop registered even if the connection silently went stale */
+setInterval(()=>{if(lnWant()&&LN.st==="online"&&!LN.call&&!LN.ring&&!LN.busy){try{LN.c.logout()}catch(e){}LN.st="off";LNW.next=0;lnWatch()}},3*3600e3);
+/* missed calls on the Spore line: when the caller stayed to leave a voice message, mark it so ▶ plays it */
+lnMissed=async function(){if(!S.admin||!lnCan())return;const last=Number(lsget("myc_line_sync"))||0;if(now()-last<3e5)return;lsset("myc_line_sync",String(now()));
+  try{const r=await lnApi("/calls?since="+(last?last-36e5:now()-864e5));const j=await r.json();if(!j.ok)return;const evs=Object.values(D().callevents);
+    j.calls.forEach(c=>{if(!c.uuid||!c.end||now()-c.end<12e4)return;const id="cvL"+String(c.uuid).replace(/-/g,"");if(D().callevents[id])return;
+      if(evs.some(e=>e.line&&e.phone===c.from&&Math.abs((e.at||0)-c.end)<3e5))return;const vm=(Number(c.dur)||0)>=20;
+      const o={phone:c.from,dir:"missed",at:c.end,open:false,dur:0,endAt:c.end,owner:"",device:"Spore line",line:true,uuid:c.uuid};if(vm){o.vm=true;o.rec={src:"line"};o.note="🎙 Left a voice message — press ▶ to listen"}
+      put("callevents",id,o)})}catch(e){}};
+{const _cv=cvPlay;cvPlay=function(id){const ev=D().callevents[id];if(ev&&!ev.rec&&ev.line&&ev.uuid)return lnPlay(id);return _cv.apply(this,arguments)}}
+const V71_ACTS={lnOff:()=>lnStop()};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7493,7 +7515,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});

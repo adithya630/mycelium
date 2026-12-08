@@ -139,12 +139,15 @@ export function openNow(h, at) {
 }
 const speak = (t) => '<Speak>' + xmlEsc(String(t || '').slice(0, 400)) + '</Speak>';
 const SORRY = 'Sorry, we could not take your call just now. We will call you back shortly.';
+const VM_ASK = 'Sorry, all our recruiters are busy right now. After the beep, please say your name, the job you are looking for, and your area. Then press the hash key or simply hang up. We will call you back.';
+/** Nobody could pick up: take a short voice message. It is saved as the recording of this call and shows on the missed call in Mycelium. */
+const voicemail = (base, ask) => speak(ask || VM_ASK) + '<Record action="' + xmlEsc(base + '/recorded') + '" method="POST" redirect="false" maxLength="90" finishOnKey="#" playBeep="true" fileFormat="mp3"/>' + speak('Thank you. We will call you back soon.') + '<Hangup/>';
 const NOTICE_DEF = 'This call is recorded for quality and record purposes.';
 const notice = (env) => { const t = String(env.REC_NOTICE == null ? NOTICE_DEF : env.REC_NOTICE).trim(); return /^(off|no|0|false)?$/i.test(t) ? '' : t.slice(0, 200); };
 const lineOf = (eps, uid8) => eps.filter((e) => e.alias === 'myc-' + uid8 || e.alias.startsWith('myc-' + uid8 + '-'));
 function ring(env, base, q, eps, From, uuid, timeout, stage) {
   const rec = '<Record action="' + xmlEsc(base + '/recorded') + '" method="POST" redirect="false" startOnDialAnswer="true" maxLength="7200" fileFormat="mp3"/>';
-  const act = stage ? ' action="' + xmlEsc(base + '/next' + q) + '" method="POST" redirect="true"' : '';
+  const act = ' action="' + xmlEsc(base + (stage === true ? '/next' : '/after') + q) + '" method="POST" redirect="true"'; // after the ring: next person, or a voice message if nobody picked up
   return rec + '<Dial timeout="' + timeout + '" callerId="' + (digits(From) || ourNumber(env)) + '" callbackUrl="' + xmlEsc(base + '/dialcb') + '" callbackMethod="POST"' + act + '>' + eps.map((e) => '<User sipHeaders="pu=' + uuid.replace(/[^a-zA-Z0-9]/g, '') + '">sip:' + xmlEsc(e.username) + '@phone.plivo.com</User>').join('') + '</Dial>';
 }
 
@@ -162,26 +165,31 @@ async function answer(req, env, base, url, step) {
   console.log('answer', JSON.stringify({ hook: step || 'answer', From, To, dir: String(f.get('Direction') || ''), cfg: rt.m || 'all' }));
   const all = await endpoints(env), to = digits(To).slice(-10), own = all.filter((e) => aliasNumber(e.alias, env).slice(-10) === to), everyone = own.length ? own : all; // a number rings its own recruiter(s); if none is assigned it rings everyone
   console.log('lines', JSON.stringify({ all: all.map((e) => e.alias), own: own.length }));
-  if (!all.length) return XML(speak('Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '. We will call you back shortly.'));
+  if (!all.length) return XML(voicemail(base));
+  if (step === 'after') { // the ring ended: answered → done; nobody picked up → voice message
+    console.log('ring ended', JSON.stringify({ status: String(f.get('DialStatus') || ''), cause: String(f.get('DialHangupCause') || '') }));
+    if (String(f.get('DialStatus') || '') === 'completed') return XML('<Hangup/>');
+    return XML(voicemail(base));
+  }
   if (step === 'next') { // the chosen recruiter did not pick up: try everyone else
     console.log('dial result', JSON.stringify({ status: String(f.get('DialStatus') || ''), hangup: String(f.get('DialHangupCause') || '') }));
     if (String(f.get('DialStatus') || '') === 'completed') return XML('<Hangup/>');
     const rest = all.filter((e) => !lineOf(all, String(rt.p || '')).includes(e));
-    return XML((rest.length ? ring(env, base, q, rest, From, uuid, 25) : '') + speak(SORRY));
+    return XML(rest.length ? ring(env, base, q, rest, From, uuid, 25) : voicemail(base));
   }
   if (step === 'menu') { // the caller pressed a key
     const row = (rt.n || []).find((x) => String(x[0]) === String(f.get('Digits') || '')), pick = row && row[1] ? lineOf(all, String(row[1])) : [];
-    return XML(ring(env, base, q, pick.length ? pick : everyone, From, uuid, 30) + speak(SORRY));
+    return XML(ring(env, base, q, pick.length ? pick : everyone, From, uuid, 30));
   }
-  if (!openNow(rt.h)) return XML(speak(rt.a || 'Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '. Our office is closed now. We will call you back on the next working day.') + '<Hangup/>');
+  if (!openNow(rt.h)) return XML(voicemail(base, (rt.a || 'Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '. Our office is closed now. We will call you back on the next working day.') + ' After the beep, please say your name, the job you are looking for, and your area.'));
   if (rt.m === 'menu' && (rt.n || []).length) {
     const keys = rt.n.map((x) => String(x[0])).join('');
-    return XML('<GetDigits action="' + xmlEsc(base + '/menu' + q) + '" method="POST" timeout="6" numDigits="1" retries="2" validDigits="' + xmlEsc(keys) + '">' + speak((rt.g || 'Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '.') + (notice(env) ? ' ' + notice(env) : '') + ' ' + rt.n.map((x) => 'For ' + x[2] + ', press ' + x[0] + '.').join(' ')) + '</GetDigits>' + ring(env, base, q, everyone, From, uuid, 30) + speak(SORRY));
+    return XML('<GetDigits action="' + xmlEsc(base + '/menu' + q) + '" method="POST" timeout="6" numDigits="1" retries="2" validDigits="' + xmlEsc(keys) + '">' + speak((rt.g || 'Thank you for calling ' + (env.COMPANY || 'Spore Manpower') + '.') + (notice(env) ? ' ' + notice(env) : '') + ' ' + rt.n.map((x) => 'For ' + x[2] + ', press ' + x[0] + '.').join(' ')) + '</GetDigits>' + ring(env, base, q, everyone, From, uuid, 30));
   }
   const first = rt.m === 'person' && rt.p ? lineOf(all, String(rt.p)) : [];
   const hello = (rt.g ? speak(rt.g) : '') + (notice(env) ? speak(notice(env)) : '');
   if (first.length) return XML(hello + ring(env, base, q, first, From, uuid, 20, true));
-  return XML(hello + ring(env, base, q, everyone, From, uuid, 30) + speak(SORRY));
+  return XML(hello + ring(env, base, q, everyone, From, uuid, 30));
 }
 
 /** Admin saves the incoming-call routing: it is written into the answer address of the Plivo application. */
@@ -355,7 +363,7 @@ export default {
       if (p === '/ai/result' && req.method === 'GET') return await aiResult(req, env, url);
       if (p === '/ai/announce' && req.method === 'POST') return await announce(req, env);
       const hook = env.HOOK_SECRET && p.startsWith('/hook/' + env.HOOK_SECRET + '/') ? p.slice(('/hook/' + env.HOOK_SECRET + '/').length) : '';
-      if ((hook === 'answer' || hook === 'menu' || hook === 'next') && req.method === 'POST') return await answer(req, env, url.origin + '/hook/' + env.HOOK_SECRET, url, hook === 'answer' ? '' : hook);
+      if ((hook === 'answer' || hook === 'menu' || hook === 'next' || hook === 'after') && req.method === 'POST') return await answer(req, env, url.origin + '/hook/' + env.HOOK_SECRET, url, hook === 'answer' ? '' : hook);
       if (hook === 'dialcb') { try { const f = await req.formData(), o = {}; for (const [k, v] of f.entries()) if (/Dial|Cause|Status|Action|BLeg|To$|From$/i.test(k)) o[k] = String(v).slice(0, 80); console.log('dial event', JSON.stringify(o)); } catch (e) {} return XML(''); }
       if (hook === 'hangup' || hook === 'recorded') return XML('');
       return J(req, env, { ok: false, error: 'Not found' }, 404);
