@@ -6174,6 +6174,78 @@ const V60_ACTS={
     if(markAdd(el.dataset.id,{clientId:s.value,note:note.trim().slice(0,80)})){toast("🏷 Marked");markOpen(el.dataset.id);try{capBox()}catch(e){}scheduleRender()}else toast("Already marked for this client")},
   markRm:el=>{markRemove(el.dataset.id,el.dataset.mk);try{capBox()}catch(e){}if($("#modal")&&$("#modal").innerHTML.indexOf("Mark ")>=0)markOpen(el.dataset.id);scheduleRender()}
 };
+/* ===== v61 · incoming-call checklist + live listening: the laptop hears the call and drafts the Spore form as it goes ===== */
+const LV={rec:null,on:false,turns:[],live:"",busy:false,last:0,err:"",ph:"",t0:0,fields:null,summary:"",n:0};
+const lvCan=()=>!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+const lvWanted=()=>mainSet().liveEar!==false;
+const LV_LANGS=[["ta-IN","தமிழ்"],["en-IN","English"],["hi-IN","हिंदी"],["te-IN","తెలుగు"],["kn-IN","ಕನ್ನಡ"],["ml-IN","മലയാളം"]];
+const lvLang=()=>{const v=lsget("myc_lvlang");return LV_LANGS.some(x=>x[0]===v)?v:"ta-IN"};
+const lvWords=()=>LV.turns.reduce((s,t)=>s+t.t.split(/\s+/).length,0);
+function lvStart(ph){
+  if(LV.rec||!lvCan()||!lvWanted())return;const R=window.SpeechRecognition||window.webkitSpeechRecognition;let r;
+  try{r=new R()}catch(e){return}
+  r.lang=lvLang();r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  Object.assign(LV,{ph:digits(ph)||"",turns:[],live:"",err:"",t0:now(),fields:null,summary:"",n:0,last:0});
+  r.onresult=ev=>{let fin="",itm="";for(let i=ev.resultIndex;i<ev.results.length;i++){const t=String(ev.results[i][0].transcript||"");if(ev.results[i].isFinal)fin+=t+" ";else itm+=t}
+    if(fin.trim()){LV.turns.push({sp:0,t:fin.trim().slice(0,400),ms:now()-LV.t0,lang:r.lang.slice(0,2)});if(LV.turns.length>160)LV.turns.shift()}
+    LV.live=itm.trim().slice(0,200);lvPaint();if(fin.trim())lvMaybe()};
+  r.onerror=e=>{const k=e&&e.error;if(k==="not-allowed"||k==="service-not-allowed"){LV.err="The microphone is blocked for this site — allow it in Chrome, then start the call again";lvStop(false)}
+    else if(k==="language-not-supported"){LV.err="This laptop cannot hear that language — choose another";lvStop(false)}
+    else if(k&&k!=="no-speech"&&k!=="aborted"){LV.err=String(k)}lvPaint()};
+  r.onend=()=>{if(LV.rec===r&&LN.call){try{r.start()}catch(e){LV.rec=null;LV.on=false}}else{LV.rec=null;LV.on=false}lvPaint()};
+  try{r.start();LV.rec=r;LV.on=true}catch(e){LV.rec=null;LV.on=false;LV.err="Could not start listening"}
+  lvPaint();
+}
+function lvStop(final){const r=LV.rec;LV.rec=null;LV.on=false;if(r){try{r.onend=null;r.stop()}catch(e){}}
+  if(final){try{const c=LN.dispo;if(c&&c.id&&LV.turns.length)patch("callevents",c.id,{liveText:LV.turns.map(t=>t.t).join("\n").slice(0,8000),liveAt:now()})}catch(e){}
+    if(LV.turns.length&&lvWords()>=20)lvAi(true)}
+  lvPaint()}
+function lvMaybe(){if(!S.ai||LV.busy)return;if(lvWords()<25)return;if(now()-LV.last<25000)return;lvAi(false)}
+async function lvAi(){
+  if(!S.ai||LV.busy||!LV.turns.length)return;LV.busy=true;LV.last=now();lvPaint();
+  try{const p=aicPrompt(LV.turns)+"\n\nNOTE: this transcript was heard live on the recruiter's laptop microphone, so both people appear under one speaker label and words may be missing or half-heard. Fill only what is clearly said about the candidate, and set sure:false for anything you are not certain of.";
+    const r=await S.ai.json(p,{modelTier:"default"});
+    const f=aicClean(r&&r.fields,[]);LV.fields=f;LV.summary=String((r&&r.summary)||"").slice(0,200);LV.n=Object.keys(f).length;
+    if(LV.ph&&LV.n)lvToForm(LV.ph,f,LV.summary);
+  }catch(e){}finally{LV.busy=false;lvPaint()}
+}
+function lvToForm(ph,fields,summary){const msg={type:"spore-form-ai",phone:ph,fields,summary,eng:"live",ev:""};
+  const f=$("#sporeFrame");if(f&&f.contentWindow&&S.route==="sporeform"){try{f.contentWindow.postMessage(msg,location.origin)}catch(e){}}
+  else S.aicPend={msg,at:now()}}
+function lvPaint(){
+  let el=$("#lvBox");const show=LV.on||LV.err||(LV.turns.length&&LN.call);
+  if(!show){if(el)el.remove();return}
+  if(!el){el=document.createElement("div");el.id="lvBox";document.body.appendChild(el)}
+  const last=LV.turns.slice(-3).map(t=>t.t).join(" · ");
+  const chips=LV_LANGS.map(([k,l])=>`<button type="button" class="cchip ${lvLang()===k?"on":""}" data-act="lvLang" data-v="${k}">${l}</button>`).join("");
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${LV.on?'<span class="lvdot"></span> Listening to this call':"Listening stopped"}</b><button class="btn sm ghost" data-act="lvOff" title="Stop">✕</button></div>
+   <div class="chips" style="margin:6px 0 4px">${chips}</div>
+   ${LV.err?`<div class="small" style="color:var(--amber)">${esc(LV.err)}</div>`:""}
+   <div class="small" style="margin:4px 0;max-height:64px;overflow:auto;line-height:1.5">${last?esc(last):'<span class="muted">Waiting to hear the conversation…</span>'}${LV.live?` <span class="muted">${esc(LV.live)}…</span>`:""}</div>
+   <div class="small muted">${LV.busy?'<span class="spin"></span> Reading what was said…':LV.n?`✨ ${LV.n} field${LV.n>1?"s":""} drafted in the Spore form — check the yellow ones`:S.ai?"Fills the Spore form every half minute":"AI is off — the words are kept with the call"}</div>`}
+{const st=document.createElement("style");st.textContent="#lvBox{position:fixed;left:16px;bottom:16px;z-index:60;width:min(340px,calc(100vw - 32px));background:var(--card,#fff);color:var(--text,#1b2a4a);border:1px solid var(--line,#d7dde8);border-left:4px solid #b3261e;border-radius:12px;padding:10px 13px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.lvdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b3261e;margin-right:5px;animation:lvp 1.2s infinite}@keyframes lvp{50%{opacity:.25}}";document.head.appendChild(st)}
+{const _lc=lnCapture;lnCapture=function(ph){const r=_lc.apply(this,arguments);try{const p=digits(ph);const w=p?callWho(p):{};if(p.length===10&&w.kind!=="client"&&w.kind!=="enq")lvStart(p)}catch(e){}return r}}
+{const _le=lnEnd;lnEnd=function(){const r=_le.apply(this,arguments);try{lvStop(true)}catch(e){}return r}}
+/* incoming calls — what is still needed on this laptop */
+{const _iv=ivCard;ivCard=function(){const h=_iv.apply(this,arguments);if(!h)return h;try{
+  const saved=!!(D().settings.line||{}).ivr,online=LN.st==="online";
+  const row=(ok,t,s)=>`<div class="row" style="padding:6px 0"><span style="width:22px">${ok?"✅":"⬜"}</span><div class="grow"><div class="b small">${t}</div><div class="small muted">${s}</div></div></div>`;
+  const add=`<div class="card" style="margin-bottom:12px;border-left:4px solid #1a9c55"><div class="hd"><h3>📞 Receiving calls on this laptop</h3></div><div class="bd" style="padding:8px 16px 14px">
+   ${row(online,"The Spore line is online here",online?"Calls to the Spore number ring in this window.":"Press “Go online” in the dialer at the bottom right.")}
+   ${row(saved,"Incoming setup saved once","Choose below who should ring, then press “Save incoming-call setup”. This tells the phone company where to send calls.")}
+   ${row(false,"Test it","Call the Spore number from your own mobile. A green bar appears at the bottom with <b>Answer</b> and <b>Decline</b>.")}
+   <div class="small muted" style="margin-top:6px">Keep this Mycelium tab open to receive calls. If the laptop is closed or the line is offline, the caller hears your closed-office message and the call is listed as missed.</div></div></div>`;
+  return add+h}catch(e){return h}}}
+/* admin switch for live listening */
+{const _sb=VIEWS.setup.body;VIEWS.setup.body=function(){const h=_sb.apply(this,arguments);if(!S.admin||store.mode!=="sb")return h;const on=lvWanted();
+  return`<div class="card" style="padding:16px 18px;margin-bottom:12px;border-left:4px solid #b3261e"><b style="font-size:15px">Admin · listen to the call and fill the form</b>
+   <div class="chips" style="margin:8px 0"><button type="button" class="cchip ${on?"on":""}" data-act="lvSet" data-v="on">On</button><button type="button" class="cchip ${on?"":"on"}" data-act="lvSet" data-v="off">Off</button></div>
+   <div class="small muted" style="line-height:1.6">During a Spore line call the laptop listens through its microphone and, every half minute, writes what it heard into the Spore form as yellow AI drafts the recruiter confirms. The phone number always comes from the dialled number, never from speech. It hears the recruiter clearly; it hears the candidate only when the call is on the laptop speaker, not a headset. Nothing is sent anywhere except the AI reading of the words.${lvCan()?"":" <b>This browser cannot listen — use Chrome.</b>"}</div></div>`+h}}
+const V61_ACTS={
+  lvLang:el=>{lsset("myc_lvlang",el.dataset.v);if(LV.rec){const keep=LN.call&&LN.call.phone;lvStop(false);setTimeout(()=>{if(keep)lvStart(keep)},250)}else lvPaint()},
+  lvOff:()=>{lvStop(false);const el=$("#lvBox");if(el)el.remove()},
+  lvSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{liveEar:el.dataset.v==="on"}));if(el.dataset.v!=="on")lvStop(false);scheduleRender()}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6873,7 +6945,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
