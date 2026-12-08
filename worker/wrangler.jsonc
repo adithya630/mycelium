@@ -6,5 +6,6 @@
   "main": "spore-cloud-line-worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "keep_vars": true
+  "keep_vars": true,
+  "vars": { "PLIVO_NUMBER": "918065539005" }
 }
