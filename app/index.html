@@ -6246,6 +6246,31 @@ const V61_ACTS={
   lvOff:()=>{lvStop(false);const el=$("#lvBox");if(el)el.remove()},
   lvSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{liveEar:el.dataset.v==="on"}));if(el.dataset.v!=="on")lvStop(false);scheduleRender()}
 };
+/* ===== v62 · matching requirements + mark for a client, shown in the call bar and in the after-call note ===== */
+const MC={ph:"",h:"",at:0};
+function mcStrip(ph){
+  const p=digits(ph);if(p.length!==10)return"";const w=callWho(p);if(w.kind==="client"||w.kind==="enq")return"";
+  const c=w.kind==="cand"?cand(w.id):null;
+  if(!c)return`<div class="mcStrip"><span class="small muted">Save the candidate to shortlist or mark them for a client.</span></div>`;
+  let fits=[];try{fits=candReqFits(c).slice(0,2)}catch(e){}
+  const rows=fits.map(f=>{const s=f.sc.s,col=s>=70?"var(--green)":s>=55?"var(--amber)":"var(--muted)";
+    return `<span class="mcIt"><b style="color:${col}">${s}</b> ${esc(f.who||"Client")} — ${esc(f.l.role)} ${f.inPipe?'<span class="pill p-green">✓</span>':`<button class="btn sm pri" data-act="candShortReq" data-id="${esc(c.id)}" data-req="${esc(f.reqId)}" data-line="${esc(f.lineId)}" title="Shortlist for this requirement">★</button>`}</span>`}).join("");
+  return `<div class="mcStrip">${rows||'<span class="small muted">No open requirement matches this person yet.</span>'}<button class="btn sm" data-act="markOpen" data-id="${esc(c.id)}">🏷 Mark for a client</button>${marksOf(c).length?`<span class="mcIt">${markPills(c,true)}</span>`:""}</div>`;
+}
+function mcCached(ph){const p=digits(ph);if(MC.ph===p&&now()-MC.at<20000)return MC.h;MC.ph=p;MC.h=mcStrip(p);MC.at=now();return MC.h}
+const mcBust=()=>{MC.at=0;try{lnBar()}catch(e){}try{if(LN.dispo&&$("#lnDispo"))lnDispoOpen()}catch(e){}};
+{const st=document.createElement("style");st.textContent=".mcStrip{flex:1 1 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px}#lnDispo .mcStrip{border-top:1px solid var(--line,#d7dde8);margin-bottom:10px}.mcIt{display:inline-flex;gap:5px;align-items:center}";document.head.appendChild(st)}
+{const _lb=lnBar;lnBar=function(){const r=_lb.apply(this,arguments);try{const el=$("#lnBar"),c=LN.call;if(!el||!c)return r;const h=mcCached(c.phone);if(!h)return r;
+  const ta=el.querySelector("#lnNote");if(ta)ta.insertAdjacentHTML("beforebegin",h);else el.insertAdjacentHTML("beforeend",h)}catch(e){}return r}}
+{const _lo=lnDispoOpen;lnDispoOpen=function(){const r=_lo.apply(this,arguments);try{const el=$("#lnDispo"),d=LN.dispo;if(!el||!d||el.querySelector(".mcStrip"))return r;
+  const h=mcStrip(d.phone);if(!h)return r;const st=el.querySelector("#ldStage");
+  if(st)st.insertAdjacentHTML("afterend",h);else{const ta=el.querySelector("#ldNote");const lbl=ta&&ta.previousElementSibling;if(lbl)lbl.insertAdjacentHTML("beforebegin",h)}}catch(e){}return r}}
+const V62_ACTS={
+  candShortReq:el=>{const r=V60_ACTS.candShortReq(el);mcBust();return r},
+  markPick:el=>{const r=V60_ACTS.markPick(el);mcBust();return r},
+  markClient:el=>{const r=V60_ACTS.markClient(el);mcBust();return r},
+  markRm:el=>{const r=V60_ACTS.markRm(el);mcBust();return r}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6945,7 +6970,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
