@@ -6920,6 +6920,27 @@ const V73_ACTS={
   rqbAskWa:el=>{const t=$("#rqbAskTx");if(t)window.open("https://wa.me/91"+el.dataset.ph+"?text="+encodeURIComponent(t.value),"_blank","noopener")},
   rqbFromCall:()=>rqbFromCallOpen(),rqbFromCallGo:el=>rqbFromCallGo(el.dataset.id)
 };
+/* ===== v74 · a TIME on every follow-up and task (new task, phone "Set follow-up", client next follow-up) — reminders ring at that time ===== */
+const tmNextSlot=()=>{const d=new Date(now()+60*60e3);d.setMinutes(d.getMinutes()<30?30:60,0,0);const h=d.getHours();if(h<9||h>=20)return"10:00";return String(h).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const atOf=(day,tm)=>day?new Date(day+"T"+(tm||"10:00")).getTime():0;
+{const i=taskFields.findIndex(f=>f.k==="due");if(i>=0&&!taskFields.some(f=>f.k==="time"))taskFields.splice(i+1,0,{k:"time",l:"Time (reminder rings)",t:"time"})}
+{const i=clientFields.findIndex(f=>f.k==="nextFollowUp");if(i>=0&&!clientFields.some(f=>f.k==="nextFollowTime"))clientFields.splice(i+1,0,{k:"nextFollowTime",l:"Follow-up time",t:"time"})}
+{const _of=openForm;openForm=function(title,fields,values){if(fields===taskFields){values=Object.assign({},values||{});if(!values.time)values.time=values.dueAt?new Date(values.dueAt).toTimeString().slice(0,5):tmNextSlot();arguments[2]=values}
+  if(fields===clientFields&&values&&values.nextFollowUp&&!values.nextFollowTime)arguments[2]=Object.assign({},values,{nextFollowTime:"10:00"});return _of.apply(this,arguments)}}
+{const _p=put;put=function(c,id,obj){
+  if(c==="tasks"&&obj&&obj.due&&obj.time&&!obj.done){const at=atOf(obj.due,obj.time);if(at&&obj.dueAt!==at)obj=Object.assign({},obj,{dueAt:at})}
+  const r=_p.apply(this,[c,id,obj]);
+  if(c==="clients"&&obj&&obj.nextFollowUp&&can("task.edit")){try{const tid="tcf"+String(id).replace(/[^a-zA-Z0-9]/g,"");const cur=D().tasks[tid];const at=atOf(obj.nextFollowUp,obj.nextFollowTime||"10:00");
+    if(!cur||cur.done||cur.dueAt!==at||cur.title!==("Follow up: "+(obj.name||"client")+(obj.nextAction?" — "+obj.nextAction:"")))_p.call(this,"tasks",tid,{title:"Follow up: "+(obj.name||"client")+(obj.nextAction?" — "+obj.nextAction:""),due:obj.nextFollowUp,time:obj.nextFollowTime||"10:00",dueAt:at,clientId:id,owner:obj.owner&&obj.owner!=="Admin"?obj.owner:S.me,done:false,createdAt:cur&&cur.createdAt||now(),kind:"fu"})}catch(e){}}
+  return r}}
+/* show the time next to the date in task lists */
+{const _tr=taskRow;taskRow=function(t){const h=_tr.apply(this,arguments);if(!t||!t.dueAt||t.done)return h;const tm=new Date(t.dueAt).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+  const k=h.lastIndexOf('</span><button class="btn sm ghost" data-act="delTask"');return k<0?h:h.slice(0,k)+" · "+tm+h.slice(k)}}
+const V74_ACTS={
+  mSetFu:el=>{const id=el.closest("[data-id]")&&el.closest("[data-id]").dataset.id;const c=cand(id);if(!c)return;
+    openForm("Follow-up for "+c.name,[{k:"due",l:"Date",t:"date"},{k:"time",l:"Time (reminder rings)",t:"time"},{k:"title",l:"What to do",ph:"Call back about the job"}],{due:today(),time:tmNextSlot(),title:"Call back"},
+      v=>{if(!v.due)return;const at=atOf(v.due,v.time);put("tasks",uid("t"),{title:(v.title||"Call back")+": "+(c.name||""),due:v.due,time:v.time||"10:00",dueAt:at,candidateId:c.id,owner:S.me,done:false,createdAt:now(),kind:"fu"});S._mIdx=null;toast("Follow-up set · "+fuWhenTxt(at))})}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7619,7 +7640,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});

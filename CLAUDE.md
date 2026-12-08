@@ -10,7 +10,7 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 | `app/register.html` | The "Spore form" (candidate intake). Public self-registration AND, with `?rec=1`, the recruiter form inside Mycelium (iframe `#sporeFrame`, route `#sporeform`). |
 | `app/upload.html` | Candidate upload page (photo/Aadhaar/resume) via token link → Supabase RPCs `upl_check`/`upl_done`, storage bucket `drive`, folder `upl/<token>/`. |
 | `app/privacy.html` | Privacy policy for the Chrome Web Store listing. |
-| `app/sw.js` | Service worker. **Bump `VERSION` on every release** (currently `mycelium-v75`). |
+| `app/sw.js` | Service worker. **Bump `VERSION` on every release** (currently `mycelium-v76`). |
 | `app/vendor/plivo.js` | Plivo browser SDK (patched: ring/ringback/connect tones point to `/vendor/soft-*.mp3` — nature sounds). Loaded as `vendor/plivo.js?v=soft4`; bump the query when changing it (cached 7 days via `_headers`). |
 | `app/config.js` | Supabase URL + anon key + `lineUrl`. Must stay. For local tests use an empty copy. |
 | `app/addon/mycelium-call-button.zip` | Chrome add-on served to recruiters from the Set up page. Rebuild from `addon-src/` when the add-on changes (zip must contain a top folder `Mycelium-Call-Button/`). |
