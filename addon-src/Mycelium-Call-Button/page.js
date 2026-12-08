@@ -59,7 +59,7 @@
       // the number is shown in a pop-up over the list (Job Hai: "Call <name> on this number"): add that person's own card from the page behind it
       const nm = (out.text.match(/^call\s+([A-Za-z][A-Za-z .']{1,40}?)\s+on this number$/im) || [])[1];
       if (nm) { const more = behind(nm, card); out.text = "Name: " + nm + (more ? "\n" + more : ""); out.full = out.text; }
-      const h = document.querySelector("h1"); const jt = h ? h.innerText.replace(/\s+/g, " ").trim() : ""; if (jt && jt.length <= 60 && !/\d{5}/.test(jt) && !/^(database|candidates?|applicants?|applications?|responses?|dashboard|search( results)?|home|jobs?|my jobs)$/i.test(jt)) out.job = jt;
+      const h = document.querySelector("h1"); const jt = h ? h.innerText.replace(/\s+/g, " ").trim() : ""; if (jt && jt.length <= 60 && !/\d{5}/.test(jt) && !/^(database|candidates?|applicants?|applications?|responses?|dashboard|search( results)?|home|jobs?|my jobs|results?|profiles?|matches|saved|shortlist(ed)?|recent|all)$/i.test(jt) && !/^(showing|search|found|displaying|filter|sort|page)\b/i.test(jt) && !/\bresults?\b/i.test(jt) && /[A-Za-z]{3}/.test(jt)) out.job = jt;
     } catch (e) { /* the number alone is still sent */ }
     return out;
   }

@@ -5751,7 +5751,7 @@ const V52_ACTS={
   mWeek:el=>{const d=new Date((S.mDay||today())+"T00:00");d.setDate(d.getDate()+Number(el.dataset.v));S.mDay=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");scheduleRender()}
 };
 /* ===== v53 · "Chrome add-on" option in the menu for everyone (Set up page is hidden from recruiters) ===== */
-const ADDON_NEED="1.9";
+const ADDON_NEED="1.9.1";
 const addonVer=()=>document.documentElement.dataset.mycAddon||"";
 function addonIcon(){return'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v3a2 2 0 1 0 4 0V3h2a2 2 0 0 1 2 2v4h-3a2 2 0 1 0 0 4h3v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>'}
 {const _rc=renderChrome;renderChrome=function(){const r=_rc.apply(this,arguments);try{const nav=$("#nav");if(nav&&!nav.querySelector(".addonLink")&&!mPhone()){const v=addonVer(),ok=v>=ADDON_NEED;
@@ -6271,6 +6271,21 @@ const V62_ACTS={
   markClient:el=>{const r=V60_ACTS.markClient(el);mcBust();return r},
   markRm:el=>{const r=V60_ACTS.markRm(el);mcBust();return r}
 };
+/* ===== v63 · never save a job-portal page heading as the candidate's role, and clean up the ones already saved ===== */
+const JUNK_ROLE=/^(showing|search|found|displaying|filter|sort|page|view)\b|\bresults?\b|^(database|candidates?|applicants?|applications?|responses?|dashboard|home|jobs?|my jobs|profiles?|matches|saved|shortlist(ed)?|recent|all)$/i;
+const junkRole=v=>{const s=String(v||"").trim();return !s||s.length>60||JUNK_ROLE.test(s)};
+function cleanCap(f){try{if(f&&typeof f==="object"&&f.role&&junkRole(f.role))delete f.role}catch(e){}return f}
+{const _cs=capSave;capSave=function(ph,f,src){return _cs.call(this,ph,cleanCap(Object.assign({},f||{})),src)}}
+{const _ls=lcSend;lcSend=function(){try{if(S.capFill&&S.capFill.fields)cleanCap(S.capFill.fields)}catch(e){}return _ls.apply(this,arguments)}}
+{let n=0;const t=setInterval(()=>{n++;if(n>90){clearInterval(t);return}
+  try{if(store.loading||!S.admin||store.mode!=="sb")return;
+    if(mainSet().roleFix){clearInterval(t);return}
+    const C=list("candidates");if(!C.length)return;
+    const bad=C.filter(c=>c.role&&junkRole(c.role));
+    if(bad.length&&can("cand.edit")){bad.forEach(c=>patch("candidates",c.id,{role:"",updatedAt:now()}));
+      log("Cleared "+bad.length+" candidate role"+(bad.length>1?"s":"")+" that were a job-portal page heading, not a job",{kind:"note"});
+      toast("Fixed "+bad.length+" candidate"+(bad.length>1?"s":"")+" whose role was a portal page heading",5000)}
+    put("settings","main",Object.assign({},mainSet(),{roleFix:now()}));clearInterval(t)}catch(e){}},2000)}
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
