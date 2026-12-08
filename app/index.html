@@ -949,7 +949,7 @@ VIEWS.dashboard={
         ${STAGES.map(s=>{const n=A.filter(a=>a.stage===s).length;return`<div class="bar"><span class="t">${s}</span><div class="tr"><div class="fl" style="width:${n/maxStage*100}%;background:${STAGE_COL[s]}"></div></div><span class="vv">${n}</span></div>`}).join("")}
       </div></div></div>
       <div class="card"><div class="hd"><h3>Follow-ups due</h3><button class="btn sm" data-act="newTask">+ Task</button></div><div class="bd">
-        ${due.length||upcoming.length?due.concat(upcoming).map(taskRow).join(""):`<div class="muted">Nothing due. Add a follow-up to stay on top of candidates and clients.</div>`}
+        ${due.length||upcoming.length?due.concat(upcoming).slice(0,25).map(taskRow).join("")+(due.length+upcoming.length>25?`<div style="padding-top:8px"><a href="#tasks" class="small">+ ${due.length+upcoming.length-25} more — open Tasks →</a></div>`:""):`<div class="muted">Nothing due. Add a follow-up to stay on top of candidates and clients.</div>`}
       </div></div>
       <div class="card"><div class="hd"><h3>Open jobs</h3><a href="#jobs" class="small">All jobs →</a></div><div class="bd" style="padding:0">
         <table class="tbl"><thead><tr><th>Job</th><th class="hide-m">Pipeline</th><th>Filled</th></tr></thead><tbody>
@@ -4315,7 +4315,7 @@ async function lnStart(manual){
       c.on("onIncomingCallCanceled",()=>{if(LN.ring){const r=LN.ring;LN.ring=null;lnLog(r,0,"missed");lnBar()}});
       c.on("onMediaPermission",ev=>{if(ev&&ev.status==="failure")toast("Allow the microphone for Mycelium, then call again")})}
     const r=await lnApi("/token",{method:"POST"});const j=await r.json().catch(()=>({}));if(!j.ok)throw new Error(j.error||"The Spore line refused the sign-in");
-    LN.num=j.number||"";LN.c.loginWithAccessToken(j.token);clearTimeout(LN.relog);LN.relog=setTimeout(lnRelog,Math.max(6e5,(j.exp||now()+432e5)-now()-9e5));
+    LN.num=j.number||"";if(j.password&&typeof LN.c.login==="function")LN.c.login(j.endpoint,j.password);else LN.c.loginWithAccessToken(j.token);clearTimeout(LN.relog);LN.relog=setTimeout(lnRelog,Math.max(6e5,(j.exp||now()+432e5)-now()-9e5));
     if(manual)lsset("myc_line","on")}
   catch(e){LN.busy=false;lnSet("error",String(e.message||e).slice(0,140))}}
 function lnRelog(){if(LN.call||LN.ring){LN.relog=setTimeout(lnRelog,6e4);return}try{LN.c.logout()}catch(e){}LN.st="off";LN.busy=false;lnStart()}
@@ -6816,6 +6816,17 @@ lnMissed=async function(){if(!S.admin||!lnCan())return;const last=Number(lsget("
       put("callevents",id,o)})}catch(e){}};
 {const _cv=cvPlay;cvPlay=function(id){const ev=D().callevents[id];if(ev&&!ev.rec&&ev.line&&ev.uuid)return lnPlay(id);return _cv.apply(this,arguments)}}
 const V71_ACTS={lnOff:()=>lnStop()};
+/* ===== v72 · speed: phone-number → person lookups use one index instead of scanning every candidate each time (Today's calls, call bar, dashboard were slow with big lists) ===== */
+const CW={map:null,at:0};
+function cwBuild(){const m=new Map(),add=(p,r)=>{p=digits(p);if(p.length===10&&!m.has(p))m.set(p,r)};
+  listAll("candidates").forEach(c=>{const r={kind:"cand",id:c.id,name:c.name,sub:[c.role,c.location].filter(Boolean).join(" · ")},p1=digits(c.phone),p2=digits(c.altPhone);if(p1.length===10&&!m.has(p1))m.set(p1,r);if(p2.length===10&&!m.has(p2))m.set(p2,r)});
+  const cm=new Map();list("clients").forEach(cl=>{[cl.contactPhone,...(cl.contacts||[]).map(y=>y.phone)].forEach(p=>{p=digits(p);if(p.length===10&&!cm.has(p))cm.set(p,{kind:"client",id:cl.id,name:cl.name,sub:cl.contactName||""})})});
+  cm.forEach((r,p)=>{if(!m.has(p))m.set(p,r)});
+  list("enquiries").forEach(e=>{const p=digits(e.phone);if(p.length===10&&!m.has(p))m.set(p,{kind:"enq",id:e.id,name:enqView(e).business||e.name,sub:"Client enquiry "+(e.ref||"")})});
+  CW.map=m;CW.at=now();return m}
+callWho=function(ph){ph=digits(ph);if(ph.length<10)return{};const m=(!CW.map||now()-CW.at>4000)?cwBuild():CW.map;const r=m.get(ph);return r?Object.assign({},r):{}};
+{const _p=put;put=function(c){if(c==="candidates"||c==="clients"||c==="enquiries")CW.map=null;return _p.apply(this,arguments)}}
+{const _r=remove;remove=function(c){if(c==="candidates"||c==="clients"||c==="enquiries")CW.map=null;return _r.apply(this,arguments)}}
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}

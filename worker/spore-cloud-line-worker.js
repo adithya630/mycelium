@@ -122,10 +122,13 @@ async function token(req, env, origin) {
     if (!made.ok || !made.data.username) return J(req, env, { ok: false, error: 'Could not create the calling line (' + made.status + ')' }, 502);
     ep = { username: made.data.username, alias, id: made.data.endpoint_id }; mem.eps = null;
   }
+  // Incoming calls need the laptop registered as this SIP line, so it also gets a fresh one-time password (changed at every sign-in).
+  let password = '';
+  if (ep.id) { const pw = crypto.randomUUID().replace(/-/g, '') + 'Sp1'; const up = await plivo(env, 'POST', '/Endpoint/' + ep.id + '/', { password: pw }); if (up.ok) password = pw; else console.log('endpoint password', up.status, JSON.stringify(up.data).slice(0, 200)); }
   const now = Math.floor(Date.now() / 1000);
   const jwt = await plivo(env, 'POST', '/JWT/Token/', { iss: env.PLIVO_AUTH_ID, sub: ep.username, nbf: now - 30, exp: now + 12 * 3600, per: { voice: { incoming_allow: true, outgoing_allow: true } }, app });
   if (!jwt.ok || !jwt.data.token) return J(req, env, { ok: false, error: 'Plivo did not issue a calling token (' + jwt.status + ')' }, 502);
-  return J(req, env, { ok: true, token: jwt.data.token, endpoint: ep.username, name: u.name, admin: u.admin, number: num, exp: (now + 12 * 3600) * 1000 });
+  return J(req, env, { ok: true, token: jwt.data.token, endpoint: ep.username, password, name: u.name, admin: u.admin, number: num, exp: (now + 12 * 3600) * 1000 });
 }
 
 /** Incoming-call routing chosen by the admin in Mycelium (Calls > Incoming calls). It travels in the answer address itself, so this server needs no storage. */
