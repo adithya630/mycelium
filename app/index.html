@@ -6703,6 +6703,73 @@ const V68_ACTS={tlCreate,tlDice:()=>{const i=$("#tlPass");if(i){i.value=tmPw();i
   tlPw:el=>tlPwOpen(el.dataset.id),tlPwSave,tlLogin:el=>tlLoginOpen(el.dataset.id),tlLoginSave,
   tlCopy:el=>{try{copyText(el.dataset.t)}catch(e){navigator.clipboard&&navigator.clipboard.writeText(el.dataset.t)}toast("Copied")},
   teamDialog:()=>{S.tmMsg="";teamDialog()}};
+/* ===== v69 · Phone app: two clear sides — CRM (client leads & enquiries) and ATS (candidates). Leads never show candidates. ===== */
+const M2={fl:null};
+const mCrmOk=()=>store.mode!=="sb"||S.admin||allowed("clients")||allowed("enquiries");
+const mMode=()=>{if(!mCrmOk())return"ats";const v=S.mMode||lsget("myc_mmode");return v==="ats"?"ats":"crm"};
+{const _af=archFilter;archFilter=function(c,a){a=_af.apply(this,arguments);const f=M2.fl&&M2.fl[c];return f?a.filter(f):a}}
+const mIsCliTask=t=>!!(t.clientId||t.enquiryId);
+const mCliPhones=()=>{const s=new Set();try{list("clients").forEach(c=>[c.contactPhone,...(c.contacts||[]).map(x=>x.phone)].forEach(p=>{p=digits(p);if(p.length===10)s.add(p)}));list("enquiries").forEach(e=>{const p=digits(e.phone);if(p.length===10)s.add(p)})}catch(e){}return s};
+function mCrmItems(){const out=[],last=cliLastMap(),open=cliOpenMap(),T=now(),fu={};
+  list("tasks").forEach(t=>{if(t.done||!t.due)return;const k=t.clientId||t.enquiryId;if(!k)return;if(!fu[k]||t.due<fu[k].due)fu[k]=t});
+  if(allowed("enquiries"))list("enquiries").forEach(e=>{const st=e.status||"new";if(st==="converted")return;const v=enqView(e);
+    let s={new:6,lead:3.5,contacted:4.5,closed:0.5}[st]||3;const n=Number(String(v.count||"").replace(/\D/g,""))||0;s+=n>=5?2:n>=2?1:0;if(T-(e.at||T)<3*DAY)s+=1;
+    out.push({k:"enq",id:e.id,name:v.business||v.name||v.phone||"Enquiry",sub:[v.roles||v.service,v.location].filter(Boolean).join(" · "),ph:v.phone,st:(ENQ_STATUS.find(x=>x[0]===st)||["","New"])[1]+" enquiry",sc:Math.min(10,s),at:e.contactedAt||e.at||0,fu:fu[e.id],owner:e.owner||""})});
+  if(allowed("clients"))list("clients").forEach(c=>{const sc=cliScore(c,last[c.id],open[c.id]);const nf=fu[c.id]||(c.nextFollowUp?{due:c.nextFollowUp}:null);
+    out.push({k:"client",id:c.id,name:c.name||"Client",sub:[c.industry,c.city,open[c.id]?open[c.id]+" open requirement"+(open[c.id]>1?"s":""):""].filter(Boolean).join(" · "),ph:digits(c.contactPhone||((c.contacts||[])[0]||{}).phone||""),st:c.stage||"Lead",sc,at:last[c.id]||c.updatedAt||c.createdAt||0,fu:nf,owner:c.owner||""})});
+  return out}
+const M_CRM_LISTS=()=>{const I=mCrmItems(),t0=today();return[["all","All leads",I.length],["enq","Website / WhatsApp enquiries",I.filter(x=>x.k==="enq").length],["new","New — not called",I.filter(x=>x.st==="New enquiry").length],["cli","Clients",I.filter(x=>x.k==="client").length],
+  ["active","Active clients",I.filter(x=>x.st==="Active client").length],["fu","Follow-up due",I.filter(x=>x.fu&&x.fu.due<=t0).length],["hot","High potential",I.filter(x=>x.sc>=6).length]]};
+function mCrmLeads(){const k=S.mCList||"all",q=(S.mq||"").toLowerCase().trim(),t0=today();let a=mCrmItems();
+  if(k==="enq")a=a.filter(x=>x.k==="enq");else if(k==="new")a=a.filter(x=>x.st==="New enquiry");else if(k==="cli")a=a.filter(x=>x.k==="client");else if(k==="active")a=a.filter(x=>x.st==="Active client");else if(k==="fu")a=a.filter(x=>x.fu&&x.fu.due<=t0);else if(k==="hot")a=a.filter(x=>x.sc>=6);
+  if(q){const qd=q.replace(/\D/g,"");a=a.filter(x=>[x.name,x.sub,x.st].join(" ").toLowerCase().includes(q)||(qd.length>=4&&String(x.ph||"").includes(qd)))}
+  return a.sort((x,y)=>(y.at||0)-(x.at||0))}
+function mCrmBody(){const L=mCrmLeads(),lists=M_CRM_LISTS(),cur=lists.find(x=>x[0]===(S.mCList||"all"))||lists[0],n=S.mN||40;
+  const card=x=>{const[pl,pc]=mPot(x.sc);const open=x.k==="client"?`data-act="client" data-id="${esc(x.id)}"`:`data-act="mEnq" data-id="${esc(x.id)}"`;
+    return`<div class="mcard" ${open}>${mAv(x.name)}<div class="mmid"><div class="mname">${esc(x.name)}</div><div class="msub">${esc(x.sub||"")}</div><div>${x.fu?mFu(x.fu).replace('data-act="mSetFu"',""):`<span class="mfu" data-act="mCliFu" data-k="${x.k}" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-ph="${esc(x.ph||"")}">🔔 Set follow-up</span>`}</div></div>
+     <div class="mright"><div class="mst">${esc(x.st)}</div><div class="mpot"><span>${pl}</span><i style="background:${pc}"></i><b>${x.sc.toFixed(1)}</b></div><div class="mown">${x.ph&&x.ph.length===10?`<a class="mcall" href="tel:+91${x.ph}" aria-label="Call">📞</a> <a class="mcall" href="https://wa.me/91${x.ph}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>`:""}</div></div></div>`};
+  return`<div class="mlist" data-act="mLists"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span class="grow">${esc(cur[1])}</span><span class="mcnt">🏢 ${L.length}</span><span class="mcar">▾</span></div>
+   ${S.mSearch?`<div class="msearch"><input id="mq" placeholder="Search company, contact, area, phone" value="${esc(S.mq||"")}" autofocus></div>`:""}
+   <div class="mcards">${L.length?L.slice(0,n).map(card).join("")+(L.length>n?`<button class="btn" style="margin:8px auto;display:block" data-act="mMore">Show more</button>`:""):`<div class="mempty"><div style="font-size:56px">🏢</div><b>No leads in this list</b><p>Client enquiries from the website and WhatsApp, and your clients, show up here.</p></div>`}</div>
+   ${mFab([["🏢","New client","data-act=\"newClient\""],["📝","New enquiry","href=\"#enquiries\""],["📋","New requirement","href=\"#requirements\""]])}`}
+function mCrmNotes(){const T=now(),t0=today(),out=[],cp=mCliPhones();
+  list("tasks").filter(t=>!t.done&&t.due&&t.due<=t0&&mIsCliTask(t)&&t.kind!=="meeting").forEach(t=>{out.push({at:t.dueAt||new Date(t.due+"T09:00").getTime(),hot:true,icon:"🔔",t:(t.due<t0?"Overdue: ":"Today: ")+t.title,s:"Client follow-up",act:t.clientId?`data-act="client" data-id="${esc(t.clientId)}"`:`href="#enquiries"`})});
+  if(allowed("enquiries"))list("enquiries").filter(e=>(e.status||"new")==="new"&&(e.at||0)>T-14*DAY).forEach(e=>{const v=enqView(e);out.push({at:e.at||T,hot:T-(e.at||0)<DAY,icon:"📩",t:"New enquiry: "+(v.business||v.name||v.phone),s:[v.roles||v.service,v.location,ago(e.at||T)].filter(Boolean).join(" · "),act:`data-act="mEnq" data-id="${esc(e.id)}"`})});
+  if(allowed("clients"))list("clients").filter(c=>c.nextFollowUp&&c.nextFollowUp<=t0).forEach(c=>out.push({at:new Date(c.nextFollowUp+"T09:00").getTime(),hot:true,icon:"🏢",t:"Follow up: "+c.name,s:c.nextAction||"Follow-up date reached",act:`data-act="client" data-id="${esc(c.id)}"`}));
+  list("callevents").filter(e=>e.dir==="missed"&&!e.noted&&(e.at||0)>T-3*DAY&&cp.has(digits(e.phone))).forEach(e=>{const w=callWho(e.phone||"");out.push({at:e.at,hot:true,icon:"📵",t:"Missed call from "+(w.name||e.phone),s:ago(e.at),act:`href="tel:+91${digits(e.phone)}"`})});
+  return out.sort((a,b)=>b.at-a.at).slice(0,60)}
+function mModeBar(){if(!mCrmOk())return"";const m=mMode();return`<div class="mmode"><button class="${m==="crm"?"on":""}" data-act="mMode" data-v="crm">🏢 CRM · Clients</button><button class="${m==="ats"?"on":""}" data-act="mMode" data-v="ats">👤 ATS · Candidates</button></div>`}
+{const _b=VIEWS.m.body;VIEWS.m.body=function(){const m=mMode(),t=S.mtab||"leads";const cp=m==="ats"?mCliPhones():null;
+  M2.fl=m==="crm"?{tasks:t2=>mIsCliTask(t2)}:{tasks:t2=>!mIsCliTask(t2),callevents:e=>!cp.has(digits(e.phone))};
+  let h;try{h=_b.apply(this,arguments)}finally{M2.fl=null}
+  if(m==="crm"){if(t==="leads"){M2.fl=null;const body=mCrmBody();const cut=h.indexOf('<div class="mlist"');if(cut>0)h=h.slice(0,cut)+body+mDrawer()}
+    else if(t==="notif"){const N=mCrmNotes();const cut=h.indexOf('<div class="mcards">');const tail=`<div class="mcards">${N.length?N.map(n=>`<a class="mcard mnote" ${n.act}><div class="mni">${n.icon}</div><div class="mmid"><div class="mname" style="font-size:15px;white-space:normal">${esc(n.t)}</div><div class="msub">${esc(n.s||"")}</div></div>${n.hot?`<i class="mdot" style="position:static"></i>`:""}</a>`).join(""):`<div class="mempty"><div style="font-size:56px">🔔</div><b>Nothing new from clients</b></div>`}</div>`;h=(cut>0?h.slice(0,cut):h)+tail+mDrawer()}}
+  h=h.replace('<div class="mtt">Leads</div>',`<div class="mtt">${m==="crm"?"Client leads":"Candidates"}</div>`).replace('<div class="mtt">Follow-Ups</div>',`<div class="mtt">${m==="crm"?"Client follow-ups":"Candidate follow-ups"}</div>`).replace('<div class="mtt">Notifications</div>',`<div class="mtt">${m==="crm"?"Client updates":"Candidate updates"}</div>`);
+  const i=h.indexOf('<div class="mtabs">');if(i>0)h=h.slice(0,i)+mModeBar()+h.slice(i);
+  return h}}
+/* the side menu on the phone: only CRM and ATS pages, in two groups */
+const M_CRM_R=["enquiries","clients","requirements","schedule","placements"],M_ATS_R=["candidates","sporeform","calls","interviews","pipeline","tasks","registrations"];
+{const _d=mDrawer;mDrawer=function(){const h=_d.apply(this,arguments);if(!h)return h;try{const R=r=>{const x=ROUTES.find(y=>y[0]===r);return x&&allowed(r)?`<a href="#${r}" class="mdi" data-act="mGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${x[2]}</svg>${x[1]}</a>`:""};
+  const crm=mCrmOk()?M_CRM_R.map(R).join(""):"",ats=M_ATS_R.map(R).join("");
+  const grp=(t,b)=>b?`<div class="mdgrp">${t}</div>${b}`:"";
+  const start=h.indexOf('<a href="#'),end=h.lastIndexOf('<a href="#" class="mdi" data-act="signOut"');
+  if(start<0)return h;const mid=`<a href="#m" class="mdi" data-act="mGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg>Home</a>`+grp("CRM · Clients",crm)+grp("ATS · Candidates",ats);
+  return h.slice(0,start)+mid+(end>start?h.slice(end):"</div>")}catch(e){return h}}}
+{const st=document.createElement("style");st.textContent=`.mmode{display:flex;gap:0;background:#2e3e50;padding:0 12px 10px}.mmode button{flex:1;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:8px 6px;font-size:13.5px;font-weight:600;cursor:pointer}
+.mmode button:first-child{border-radius:10px 0 0 10px}.mmode button:last-child{border-radius:0 10px 10px 0;border-left:0}.mmode button.on{background:#fff;color:#2e3e50}
+.mdgrp{padding:14px 18px 4px;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#7a8698;text-transform:uppercase}`;document.head.appendChild(st)}
+function mEnqOpen(id){const e=D().enquiries&&D().enquiries[id];if(!e)return;const v=enqView(e),st=(ENQ_STATUS.find(x=>x[0]===(e.status||"new"))||["","New"])[1];
+  const rows=[["Contact",v.name],["Phone",v.phone],["Needs",[v.count,v.roles||v.service].filter(Boolean).join(" × ")],["Where",v.location],["Salary",v.salary],["Timing",v.shift],["Food / stay",v.stay],["Joining",v.joinBy],["Notes",v.notes]].filter(r=>r[1]);
+  openModal(`<div class="mh"><h3>📩 ${esc(v.business||v.name||"Enquiry")}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><div style="margin-bottom:8px"><span class="pill p-blue">${esc(st)}</span> <span class="small muted">${ago(e.at||now())}</span></div>
+   ${rows.map(r=>`<div class="row" style="padding:6px 0"><div class="small muted" style="width:90px">${r[0]}</div><div class="grow">${esc(r[1])}</div></div>`).join("")}</div>
+   <div class="mf" style="flex-wrap:wrap">${v.phone?`<a class="btn pri" href="tel:+91${esc(v.phone)}">📞 Call</a><a class="btn" href="https://wa.me/91${esc(v.phone)}" target="_blank" rel="noopener">💬 WhatsApp</a>`:""}<button class="btn" data-act="fuRem" data-k="enq" data-id="${esc(id)}" data-n="${esc(v.business||v.name||"")}" data-ph="${esc(v.phone||"")}">🔔 Follow-up</button><a class="btn" href="#enquiries" data-act="closeModal">Open in enquiries</a></div>`)}
+const V69_ACTS={
+  mMode:el=>{S.mMode=el.dataset.v;lsset("myc_mmode",S.mMode);S.mN=40;S.mq="";S.mSearch=false;scheduleRender()},
+  mEnq:el=>mEnqOpen(el.dataset.id),
+  mCliFu:el=>fuRemOpen(el.dataset.k,el.dataset.id,el.dataset.n,el.dataset.ph),
+  mLists:()=>{if(mMode()!=="crm")return V52_ACTS.mLists();const L=M_CRM_LISTS();openModal(`<div class="mh"><h3>Client lists</h3><button class="x" data-act="closeModal">×</button></div><div class="mb" style="padding:8px">${L.map(([k,l,n])=>`<div class="mcard" style="margin-bottom:8px;${(S.mCList||"all")===k?"background:#dbe4ee":""}" data-act="mPick" data-v="${esc(k)}">${mAv(l,44)}<div class="mmid"><div class="mname" style="font-size:16px">${esc(l)}</div></div><div class="mcnt">${n}</div></div>`).join("")}</div>`)},
+  mPick:el=>{if(mMode()==="crm"){S.mCList=el.dataset.v;S.mN=40;closeModal();scheduleRender();return}return V52_ACTS.mPick(el)}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7402,7 +7469,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
