@@ -6376,6 +6376,13 @@ const V64_ACTS={
   cpFormClose:()=>{location.hash="#"+(CP.back&&CP.back!=="sporeform"?CP.back:"dashboard")},
   cpProfile:el=>{openDrawer("cand",el.dataset.id);try{window.focus()}catch(e){}}
 };
+/* ===== v65 · stacking order: a window opened from the after-call note, or from the call bar, must sit on top of it, not behind ===== */
+{const st=document.createElement("style");st.textContent=`#modal{z-index:120}#drawer{z-index:110}#toasts{z-index:250}.tabox{z-index:260}
+body.ldOn #modal{z-index:230}body.ldOn #drawer{z-index:220}`;document.head.appendChild(st)}
+function ldOnSync(){try{document.body.classList.toggle("ldOn",!!$("#lnDispo"))}catch(e){}}
+{const _o=lnDispoOpen;lnDispoOpen=function(){const r=_o.apply(this,arguments);ldOnSync();return r}}
+{const _s=lnDispoSave;lnDispoSave=function(){const r=_s.apply(this,arguments);ldOnSync();return r}}
+{const _m=openModal;openModal=function(){const r=_m.apply(this,arguments);ldOnSync();return r}}
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
