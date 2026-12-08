@@ -5751,7 +5751,7 @@ const V52_ACTS={
   mWeek:el=>{const d=new Date((S.mDay||today())+"T00:00");d.setDate(d.getDate()+Number(el.dataset.v));S.mDay=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");scheduleRender()}
 };
 /* ===== v53 · "Chrome add-on" option in the menu for everyone (Set up page is hidden from recruiters) ===== */
-const ADDON_NEED="1.9.1";
+const ADDON_NEED="1.9.2";
 const addonVer=()=>document.documentElement.dataset.mycAddon||"";
 function addonIcon(){return'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v3a2 2 0 1 0 4 0V3h2a2 2 0 0 1 2 2v4h-3a2 2 0 1 0 0 4h3v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>'}
 {const _rc=renderChrome;renderChrome=function(){const r=_rc.apply(this,arguments);try{const nav=$("#nav");if(nav&&!nav.querySelector(".addonLink")&&!mPhone()){const v=addonVer(),ok=v>=ADDON_NEED;

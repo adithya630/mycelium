@@ -101,7 +101,7 @@
       const txt = node.nodeValue; RX.lastIndex = 0; let m, last = null;
       const hits = []; while ((m = RX.exec(txt))) { const ph = norm(m[0]); if (ph) hits.push({ end: m.index + m[0].length, ph }); }
       if (!hits.length) return; const p = node.parentElement; const seen = new Set();
-      for (let i = hits.length - 1; i >= 0 && count <= 400; i--) { const h = hits[i]; if (seen.has(h.ph + "@" + h.end)) continue; seen.add(h.ph + "@" + h.end); const tail = node.splitText(h.end); p.insertBefore(button(h.ph), tail); p.insertBefore(addButton(h.ph), tail); count++; }
+      for (let i = hits.length - 1; i >= 0 && count <= 400; i--) { const h = hits[i]; if (seen.has(h.ph + "@" + h.end)) continue; seen.add(h.ph + "@" + h.end); const tail = node.splitText(h.end); p.insertBefore(button(h.ph), tail); count++; }
       p.setAttribute("data-myc-done", "1");
     });
   }
