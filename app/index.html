@@ -6623,6 +6623,86 @@ const V67_ACTS={
 };
 /* the team table on Reports links into the new page */
 {const _ac=actCard;actCard=function(){const h=_ac.apply(this,arguments);return h?h.replace("<h3>👥 Team activity</h3>",'<h3>👥 Team activity <a class="btn sm" href="#team" style="margin-left:8px">Open recruiter activity →</a></h3>'):h}}
+/* ===== v68 · Team logins made by the owner: username + password ready at once, owner/admin can change name, username, password and role ===== */
+const TL_DOM="@team.sporemanpower.com";
+const tlUser=em=>{em=String(em||"").toLowerCase();return em.endsWith(TL_DOM)?em.slice(0,-TL_DOM.length):em};
+const tlOwner=()=>{const P=(SB.profiles||[]).filter(p=>p.role==="admin").slice().sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));return P[0]||null};
+const tlIsOwner=()=>!!(SB.user&&tlOwner()&&tlOwner().id===SB.user.id);
+const tlCanManage=p=>{if(!p||!S.admin)return false;if(tlIsOwner())return true;const o=tlOwner();return p.id!==(o&&o.id)&&p.role!=="admin"};
+const TL={msg:"",setup:false};
+function tlErr(e){const m=String(e&&e.message||e||"");if(/could not find the function|does not exist|PGRST202|schema cache/i.test(m)){TL.setup=true;return"One-time setup needed first: run 13-team-logins.sql in Supabase (see the steps I sent)."}return m.replace(/^.*?ERROR:\s*/,"")||"Something went wrong"}
+function tlCredText(name,user,pw){return`Hi ${name}, your Mycelium login:\n\nOpen: ${location.origin}${location.pathname}\nUsername: ${user}\nPassword: ${pw}\n\nSign in, then change your password under Account → Change password. Use Chrome on the laptop. — Spore Manpower`}
+function tlForm(){
+  if(!tlIsOwner())return`<div class="banner info" style="display:block;margin:0 0 10px">Only the owner (${esc((tlOwner()||{}).name||"owner")}) can create new logins. You can change names, usernames, passwords and roles of the people below.</div>`;
+  const roleOpts=Object.keys(ROLES).map(k=>`<option value="${k}" ${k==="recruiter"?"selected":""}>${ROLES[k].n}</option>`).join("");
+  return`<div class="fsec" style="margin-top:0">Create a login</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:8px 0 6px">
+   <input class="inp" id="tlName" maxlength="40" placeholder="Name (e.g. Aarthi D)">
+   <input class="inp" id="tlUser" maxlength="60" autocomplete="off" placeholder="Username (e.g. aarthi)">
+   <div style="display:flex;gap:6px"><input class="inp" id="tlPass" type="text" autocomplete="off" maxlength="60" placeholder="Password (8+)" style="flex:1;min-width:0"><button class="btn sm" data-act="tlDice" title="Make a password">🎲</button></div>
+   <select class="inp" id="tlRole">${roleOpts}</select></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button class="btn pri sm" data-act="tlCreate" id="tlGo">+ Create login</button><span class="small muted">Ready at once — no email needed. You hand over the username and password.</span></div>
+  <div id="tlMsg">${TL.msg}</div><div class="fsec" style="margin-top:14px">Team members</div>`}
+function tlCredCard(name,user,pw){const t=tlCredText(name,user,pw);
+  return`<div class="banner info" style="display:block;margin:8px 0"><b>✅ Login ready for ${esc(name)}</b>
+   <div style="font-family:ui-monospace,Consolas,monospace;background:rgba(255,255,255,.7);border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.7">Website: ${esc(location.origin+location.pathname)}<br>Username: <b>${esc(user)}</b><br>Password: <b>${esc(pw)}</b></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="tlCopy" data-t="${esc(t)}">📋 Copy</button><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">💬 Send on WhatsApp</a></div>
+   <div class="small muted" style="margin-top:6px">Write the password down now — it is not shown again. You can always set a new one with 🔑.</div></div>`}
+{const _td=teamDialog;teamDialog=function(){_td.apply(this,arguments);try{if(!S.admin||store.mode!=="sb")return;const mb=$("#modal .mb");if(!mb)return;
+  const old=mb.querySelector("#tmAdd");if(old){let n=mb.firstElementChild;const stop=mb.querySelector(".tprof");const rm=[];while(n&&n!==stop){rm.push(n);n=n.nextElementSibling}rm.forEach(x=>x.remove())}
+  else{const p=mb.querySelector("p.small.muted");if(p)p.remove()}
+  mb.insertAdjacentHTML("afterbegin",(TL.setup?`<div class="banner warn" style="display:block;margin:0 0 10px"><b>One-time setup needed:</b> run <b>13-team-logins.sql</b> in Supabase → SQL Editor, then reopen this window.</div>`:"")+tlForm());
+  const own=tlOwner();
+  mb.querySelectorAll(".tprof").forEach(row=>{const id=row.dataset.prof,p=(SB.profiles||[]).find(x=>x.id===id);if(!p)return;const man=tlCanManage(p),me=SB.user&&p.id===SB.user.id;
+    const sub=row.querySelector(".small.muted");if(sub){const u=tlUser(p.email);sub.innerHTML=`Username: <b>${esc(u)}</b>${me?" · you":""}${own&&own.id===p.id?' <span class="pill p-violet">Owner</span>':""}`}
+    if(!man&&!me){row.querySelectorAll("input,select").forEach(x=>x.disabled=true);row.querySelectorAll('[data-act="teamSave"],[data-act="permToggle"],[data-act="teamReset"]').forEach(x=>x.remove())}
+    if(String(p.email||"").endsWith(TL_DOM))row.querySelectorAll('[data-act="teamReset"]').forEach(x=>x.remove());
+    const bar=row.querySelector('[data-act="teamSave"]')&&row.querySelector('[data-act="teamSave"]').parentNode;
+    if(man&&bar)bar.insertAdjacentHTML("beforeend",`<button class="btn sm" data-act="tlPw" data-id="${esc(id)}">🔑 Set password</button><button class="btn sm ghost" data-act="tlLogin" data-id="${esc(id)}">✏ Username</button>`);
+    else if(me&&bar)bar.insertAdjacentHTML("beforeend",`<button class="btn sm" data-act="accountDialog">🔑 Change my password</button>`)});
+ }catch(e){}}}
+async function tlCreate(){if(!tlIsOwner())return toast("Only the owner can create logins");
+  const nm=String($("#tlName").value||"").replace(/\s+/g," ").trim(),us=String($("#tlUser").value||"").trim().toLowerCase(),pw=String($("#tlPass").value||""),role=$("#tlRole").value;
+  const say=(t,bad)=>{TL.msg=`<div class="banner ${bad?"warn":"info"}" style="display:block;margin:6px 0">${t}</div>`;const m=$("#tlMsg");if(m)m.innerHTML=TL.msg};
+  if(nm.length<2)return say("Type the person's name.",1);
+  if(!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(us)&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(us))return say("Username: 3–30 small letters or numbers, no spaces (e.g. aarthi).",1);
+  if(pw.length<8)return say("Password needs at least 8 characters — press 🎲 to make one.",1);
+  const b=$("#tlGo");if(b){b.disabled=true;b.textContent="Creating…"}
+  try{const{data,error}=await SB.c.rpc("team_create_user",{p_login:us,p_password:pw,p_name:nm,p_role:role});if(error)throw error;
+    try{log(`Login created: ${nm} (${(ROLES[role]||{n:role}).n}) · username ${tlUser(data&&data.email||us)}`,{})}catch(e){}
+    TL.msg=tlCredCard(nm,tlUser(data&&data.email||us),pw);await syncNow();teamDialog()}
+  catch(e){if(b){b.disabled=false;b.textContent="+ Create login"}say(esc(tlErr(e)),1);if(TL.setup)teamDialog()}}
+function tlPwOpen(id){const p=(SB.profiles||[]).find(x=>x.id===id);if(!p)return;const pw=tmPw();
+  openModal(`<div class="mh"><h3>🔑 New password for ${esc(p.name)}</h3><button class="x" data-act="teamDialog">×</button></div><div class="mb">
+   <div style="display:flex;gap:6px"><input class="inp" id="tlNewPw" type="text" autocomplete="off" value="${esc(pw)}" style="flex:1"><button class="btn sm" data-act="tlDice2">🎲</button></div>
+   <p class="small muted">They are signed out everywhere and must use this new password. Username stays <b>${esc(tlUser(p.email))}</b>.</p><div id="tlPwMsg"></div></div>
+   <div class="mf"><button class="btn" data-act="teamDialog">Back</button><button class="btn pri" data-act="tlPwSave" data-id="${esc(id)}">Save password</button></div>`,true)}
+async function tlPwSave(el){const id=el.dataset.id,p=(SB.profiles||[]).find(x=>x.id===id),pw=String(($("#tlNewPw")||{}).value||"");if(pw.length<8)return toast("At least 8 characters");
+  el.disabled=true;try{const{error}=await SB.c.rpc("team_set_password",{p_user:id,p_password:pw});if(error)throw error;try{log(`Password changed for ${p?p.name:""}`,{})}catch(e){}
+    const m=$("#tlPwMsg");if(m)m.innerHTML=tlCredCard(p?p.name:"",tlUser(p&&p.email),pw);el.remove();toast("Password changed")}catch(e){el.disabled=false;toast(tlErr(e))}}
+function tlLoginOpen(id){const p=(SB.profiles||[]).find(x=>x.id===id);if(!p)return;
+  openModal(`<div class="mh"><h3>✏ Username for ${esc(p.name)}</h3><button class="x" data-act="teamDialog">×</button></div><div class="mb">
+   <label class="small b">New username</label><input class="inp" id="tlNewUser" style="width:100%;margin-top:4px" value="${esc(tlUser(p.email))}" maxlength="60" autocomplete="off">
+   <p class="small muted">3–30 small letters or numbers, no spaces. Their password does not change.</p></div>
+   <div class="mf"><button class="btn" data-act="teamDialog">Back</button><button class="btn pri" data-act="tlLoginSave" data-id="${esc(id)}">Save username</button></div>`,true)}
+async function tlLoginSave(el){const id=el.dataset.id,p=(SB.profiles||[]).find(x=>x.id===id),u=String(($("#tlNewUser")||{}).value||"").trim().toLowerCase();if(!u)return;
+  el.disabled=true;try{const{data,error}=await SB.c.rpc("team_set_login",{p_user:id,p_login:u});if(error)throw error;try{log(`Username changed for ${p?p.name:""} → ${tlUser(data)}`,{})}catch(e){}toast("Username is now "+tlUser(data));await syncNow();teamDialog()}catch(e){el.disabled=false;toast(tlErr(e))}}
+/* switching someone off signs them out everywhere */
+{const _ts=teamSave;teamSave=async function(id,approve){const p=(SB.profiles||[]).find(x=>x.id===id);const row=document.querySelector(`[data-prof="${id}"]`);const box=row&&row.querySelector('[data-pf="active"]');const off=!approve&&p&&p.active&&box&&!box.checked;
+  const r=await _ts.apply(this,arguments);if(off){try{await SB.c.rpc("team_sign_out",{p_user:id})}catch(e){}}return r}}
+/* sign-in screen: username or email, no self sign-up */
+{const _sa=showAuth;showAuth=function(mode,msg,kind){if(mode==="signup")mode="login";_sa.call(this,mode,msg,kind);try{const a=$("#auth");if(!a)return;
+  a.querySelectorAll('[data-act="authMode"][data-v="signup"]').forEach(x=>x.remove());
+  if(mode==="login"){const i=a.querySelector('form[data-auth="login"] input[name="email"]');if(i){i.type="text";i.autocapitalize="none";i.spellcheck=false;i.placeholder="e.g. aarthi";const l=i.previousElementSibling;if(l&&l.tagName==="LABEL")l.textContent="Username or email"}
+    const links=a.querySelector(".aulinks");if(links)links.insertAdjacentHTML("beforeend",'<span class="small muted" style="display:block;width:100%;margin-top:6px">No login yet? Ask the owner to create one for you.</span>')}}catch(e){}}}
+{const _as=authSubmit;authSubmit=function(form){try{if(form&&form.dataset.auth==="login"){const i=form.querySelector('input[name="email"]');if(i){const v=i.value.trim().toLowerCase();if(v&&!v.includes("@"))i.value=v+TL_DOM;else i.value=v}}}catch(e){}
+  const r=_as.apply(this,arguments);try{Promise.resolve(r).finally(()=>{const i=form&&form.querySelector&&form.querySelector('input[name="email"]');if(i&&i.value.endsWith(TL_DOM))i.value=tlUser(i.value)})}catch(e){}return r}}
+{const _am=authMsg;authMsg=function(e){const m=_am.apply(this,arguments);return m==="Wrong email or password."?"Wrong username or password.":m}}
+["tlCreate","tlPw","tlPwSave","tlLogin","tlLoginSave"].forEach(a=>ADMIN_ACTS.add(a));
+const V68_ACTS={tlCreate,tlDice:()=>{const i=$("#tlPass");if(i){i.value=tmPw();i.select()}},tlDice2:()=>{const i=$("#tlNewPw");if(i){i.value=tmPw();i.select()}},
+  tlPw:el=>tlPwOpen(el.dataset.id),tlPwSave,tlLogin:el=>tlLoginOpen(el.dataset.id),tlLoginSave,
+  tlCopy:el=>{try{copyText(el.dataset.t)}catch(e){navigator.clipboard&&navigator.clipboard.writeText(el.dataset.t)}toast("Copied")},
+  teamDialog:()=>{S.tmMsg="";teamDialog()}};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7322,7 +7402,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
