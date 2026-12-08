@@ -15,7 +15,7 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 | `app/config.js` | Supabase URL + anon key + `lineUrl`. Must stay. For local tests use an empty copy. |
 | `app/addon/mycelium-call-button.zip` | Chrome add-on served to recruiters from the Set up page. Rebuild from `addon-src/` when the add-on changes (zip must contain a top folder `Mycelium-Call-Button/`). |
 | `addon-src/Mycelium-Call-Button/` | Chrome add-on source, v1.9.2 (MV3): `page.js` on all sites (📞 call button only next to Indian mobiles — the ➕ Form button was removed at the owner's request; whole-card capture), keep `ADDON_NEED` in index.html equal to the manifest version, `mycelium.js` on the Mycelium tab (dials, parses the card → `myc-call-capture` / `myc-capture-add` postMessages), `background.js`. Web Store listing text was prepared; publish as Unlisted (owner must pay US$5 and upload). |
-| `worker/spore-cloud-line-worker.js` | Voice server for the Spore line (Cloudflare Worker **spore-cloud-line**, Plivo). This newer version (recording notice + AI endpoints) is **not yet deployed**; the live one is older. |
+| `worker/spore-cloud-line-worker.js` | Voice server for the Spore line (Cloudflare Worker **spore-cloud-line**, Plivo): incoming routing (menu / person / hours), recording notice, AI call capture (Sarvam). **Live since 8 Dec 2026, deployed by Workers Builds from `worker/` (root directory `worker`, own `worker/wrangler.jsonc`).** Secrets PLIVO_AUTH_ID, PLIVO_AUTH_TOKEN, HOOK_SECRET, SARVAM_API_KEY live only on the Worker (re-entered 8 Dec; never put them in the repo). If a deploy ever loses them, roll back on the Deployments tab and ask the owner to re-add them. |
 | `supabase/` | SQL run so far in the Supabase SQL editor (project `fkcvjwmpkotoxhhmxyjh`). Files 5–9 (requirements, enquiries, callevents, drive, etc.) were lost — dump the live schema from Supabase before changing the DB. |
 
 ## Infrastructure
@@ -49,7 +49,7 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 2. ~~Connect sporemanpower.com/register.html to Mycelium~~ — done 8 Dec 2026 (see above).
 3. Publish the add-on on the Chrome Web Store (unlisted) so it auto-updates, then replace the Load-unpacked steps (add-on window `addonOpen`) with the "Add to Chrome" link. Also move portal parsing rules into Mycelium so the add-on rarely needs a new version.
 8. Upgrade plan agreed 8 Dec 2026 (project doc `Mycelium-upgrade-plan-Dec-2026.md`): Stage 2 tasks & projects, Stage 3 workforce (Hyphae data, attendance, targets, daily report), Stage 4 whole-app redesign. Recruiter privacy is still UI-level: full fix = voice server dials by candidate id + DB strips phones for recruiters.
-4. Deploy `worker/spore-cloud-line-worker.js` (recording notice, AI endpoints) + speech-to-text key (Soniox/Sarvam) for AI call notes.
+4. ~~Deploy the new voice server~~ — live 8 Dec 2026 (`/health` → ready, ai: sarvam). Next: verify outgoing + incoming + AI drafts on real calls; set the incoming menu on Calls page.
 5. Official WhatsApp Business API for fully automatic messages (Meta verification, paid).
 6. Android app rebuild (original source/keystore lost; possible keystore in the owner's "signing-key-KEEP-SAFE" folder).
 7. Owner noticed a "ChatGPT started debugging this browser" banner on the recruiter laptop — advised to cancel/remove it.
