@@ -1,0 +1,10 @@
+// Cloudflare Workers Builds for the Spore line voice server (Worker "spore-cloud-line").
+// Connect this Worker to the repo with Root directory = "worker". Secrets (PLIVO_*, HOOK_SECRET, SARVAM_API_KEY …)
+// stay saved on the Worker; deploys never remove secrets, and keep_vars keeps plain variables too.
+{
+  "name": "spore-cloud-line",
+  "main": "spore-cloud-line-worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "keep_vars": true
+}
