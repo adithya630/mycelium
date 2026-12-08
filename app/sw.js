@@ -1,6 +1,6 @@
 // Mycelium service worker: makes the app installable and lets it open without internet.
 // Only this app's own files are cached. Database traffic is never cached here.
-const VERSION = "mycelium-v76";
+const VERSION = "mycelium-v77";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "vendor/supabase.js", "icons/icon-192.png", "icons/icon-512.png", "register.html", "taxonomy.js", "sr-data.js", "spore-map.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

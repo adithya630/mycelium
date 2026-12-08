@@ -6941,6 +6941,140 @@ const V74_ACTS={
     openForm("Follow-up for "+c.name,[{k:"due",l:"Date",t:"date"},{k:"time",l:"Time (reminder rings)",t:"time"},{k:"title",l:"What to do",ph:"Call back about the job"}],{due:today(),time:tmNextSlot(),title:"Call back"},
       v=>{if(!v.due)return;const at=atOf(v.due,v.time);put("tasks",uid("t"),{title:(v.title||"Call back")+": "+(c.name||""),due:v.due,time:v.time||"10:00",dueAt:at,candidateId:c.id,owner:S.me,done:false,createdAt:now(),kind:"fu"});S._mIdx=null;toast("Follow-up set · "+fuWhenTxt(at))})}
 };
+/* ===== v75 · Phone app, HelloLeads-style and beyond: full-screen lead page (action bar, qualifiers, tasks, files, timeline, comment bar with voice), follow-ups with person + filter chips, check-in, share card ===== */
+const M3={rec:null,chunks:[],sr:null};
+const mNoDial=()=>recLock()&&MOB;
+const mTm=t=>t&&t.dueAt?new Date(t.dueAt).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):"";
+const mDstr=k=>{const d=Math.round((new Date(k+"T00:00")-new Date(today()+"T00:00"))/DAY);return d===0?"Today":d===1?"Tomorrow":d===-1?"Yesterday":new Date(k+"T00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})};
+const mIsoAdd=(k,n)=>{const d=new Date((k||today())+"T00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+/* ---- follow-ups: who + filter chips ---- */
+const mFuWhoOk=t=>{const w=S.mFuWho||"";if(!w)return true;if(w==="__me")return!t.owner||t.owner===S.me;return t.owner===w};
+function mFuPeople(){const s=new Set();list("tasks").forEach(t=>{if(!t.done&&t.owner)s.add(t.owner)});if(S.me)s.add(S.me);return[...s].sort()}
+function mFuCard(t){const c=t.candidateId?cand(t.candidateId):null,cl=t.clientId?client(t.clientId):null,nm=c?c.name:cl?cl.name:t.title,ph=c?digits(c.phone):"",late=t.due<today();
+  const open=c?`data-act="cand" data-id="${esc(c.id)}"`:cl?`data-act="client" data-id="${esc(cl.id)}"`:"";
+  return`<div class="mcard" ${open}>${mAv(nm,44)}<div class="mmid"><div class="mname">${esc(nm)}</div><div class="msub">${esc(t.title||"")}</div><span class="mfu ${late?"late":""}">🔔 ${esc(mDstr(t.due))}${mTm(t)?" · "+mTm(t):""}${S.admin&&t.owner&&t.owner!==S.me?" · "+esc(String(t.owner).split(" ")[0]):""}</span></div>
+   <div class="mright" style="flex-direction:row;align-items:center;gap:6px">${ph.length===10&&!mNoDial()?`<a class="mcall" href="tel:+91${ph}">📞</a>`:""}<button class="msnz" data-act="mSnooze" data-id="${esc(t.id)}" title="Move to tomorrow">⏰</button><button class="mdone" data-act="hlDone" data-id="${esc(t.id)}" title="Done">✓</button></div></div>`}
+function mFuBar(){const F=S.mFuF||"day",t0=today(),wk=mIsoAdd(t0,7);const T=list("tasks").filter(t=>!t.done&&t.due&&t.kind!=="meeting"&&(S.admin||!t.owner||t.owner===S.me)&&mFuWhoOk(t));
+  const n={day:T.filter(t=>t.due===(S.mDay||t0)).length,late:T.filter(t=>t.due<t0).length,week:T.filter(t=>t.due>=t0&&t.due<=wk).length,all:T.length};
+  const chip=(k,l)=>`<button class="mchip ${F===k?"on":""}" data-act="mFuF" data-v="${k}">${l}<b>${n[k]}</b></button>`;
+  const who=S.admin?`<select class="mwho" data-chg="mFuWho"><option value="">👥 Everyone</option><option value="__me" ${S.mFuWho==="__me"?"selected":""}>👤 Only me</option>${mFuPeople().filter(p=>p!==S.me).map(p=>`<option ${S.mFuWho===p?"selected":""}>${esc(p)}</option>`).join("")}</select>`:"";
+  return{T,html:`<div class="mfubar">${who}<div class="mchips">${chip("day","Day")}${chip("late","Overdue")}${chip("week","7 days")}${chip("all","All")}</div></div>`}}
+{const _f=mBodyFu;mBodyFu=function(){const prev=M2.fl,pt=prev&&prev.tasks;M2.fl=Object.assign({},prev||{},{tasks:t=>(!pt||pt(t))&&mFuWhoOk(t)});
+  try{const B=mFuBar(),F=S.mFuF||"day";let h=_f.apply(this,arguments);const i=h.indexOf('<div class="mcards">');
+    if(F==="day"){return i>0?h.slice(0,i)+B.html+h.slice(i):B.html+h}
+    const t0=today(),wk=mIsoAdd(t0,7);let a=B.T.filter(t=>F==="late"?t.due<t0:F==="week"?t.due>=t0&&t.due<=wk:true).sort((x,y)=>(x.due<y.due?-1:x.due>y.due?1:(x.dueAt||0)-(y.dueAt||0)));
+    let body="",last="";a.slice(0,150).forEach(t=>{if(t.due!==last){last=t.due;body+=`<div class="msec">${esc(mDstr(t.due))}</div>`}body+=mFuCard(t)});
+    const end=h.indexOf('<button class="mfab'),fab=end>0?h.slice(end):"";const wkEnd=h.indexOf('<div class="mcards">');
+    return(wkEnd>0?h.slice(0,wkEnd):"")+B.html+`<div class="mcards">${body||`<div class="mempty"><div style="font-size:56px">✅</div><b>Nothing here</b><p>All follow-ups in this view are done.</p></div>`}</div>`+fab}
+  finally{M2.fl=prev}}}
+/* ---- full-screen lead page ---- */
+function mTimeline(k,o){const out=[];const ph=k==="cand"?digits(o.phone):"";
+  list("activity").filter(a=>k==="cand"?a.candidateId===o.id:a.clientId===o.id).forEach(a=>out.push({at:a.at||0,i:a.kind==="note"?"📝":/📍/.test(a.text||"")?"📍":/🎙/.test(a.text||"")?"🎙":"•",t:a.text,s:a.by}));
+  if(ph.length===10)list("callevents").filter(e=>digits(e.phone)===ph).forEach(e=>out.push({at:e.at||0,i:e.dir==="missed"?"📵":e.dir==="in"?"📲":"📞",t:(e.dir==="missed"?"Missed call":e.dir==="in"?"Incoming call":"Call")+(e.outcome?" — "+e.outcome:"")+(e.dur?" · "+Math.round(e.dur/60)+" min":""),s:[e.owner,e.note].filter(Boolean).join(" · ")}));
+  return out.sort((a,b)=>b.at-a.at).slice(0,40)}
+function mDups(c){const n=String(c.name||"").toLowerCase().trim(),p=digits(c.phone);if(!n&&!p)return[];
+  return list("candidates").filter(x=>x.id!==c.id&&((p.length===10&&(digits(x.phone)===p||digits(x.altPhone)===p))||(n.length>3&&String(x.name||"").toLowerCase().trim()===n&&(x.location||"")===(c.location||"")))).slice(0,5)}
+function mActBar(k,o,ph){const b=[];const tel=ph.length===10&&!mNoDial()&&!(k==="client"&&recLock());
+  if(tel){b.push(["📞","Call",`href="tel:+91${ph}"`]);b.push(["💬","WhatsApp",`href="https://wa.me/91${ph}" target="_blank" rel="noopener"`]);b.push(["✉️","SMS",`href="sms:+91${ph}"`])}
+  b.push(["🔔","Follow-up",`data-act="mDetFu"`],["📝","Note",`data-act="mDetNote"`],["📎","Attach",`data-act="mDetAttach"`],["🎙","Voice note",`data-act="mVoice"`]);
+  if(k==="client")b.push(["📍","Check-in",`data-act="mCheckin"`]);
+  b.push(["🔗","Share",`data-act="mShare"`],["🗂","Full page",`data-act="mDetFull"`]);
+  return`<div class="mabar">${b.map(([i,l,a])=>`<a class="mab" ${a}><span>${i}</span><small>${l}</small></a>`).join("")}</div>`}
+function mDetail(){const d=S.mDet;const k=d.k,o=k==="cand"?cand(d.id):client(d.id);if(!o){S.mDet=null;return""}
+  const ph=k==="cand"?digits(o.phone):digits(o.contactPhone||((o.contacts||[])[0]||{}).phone||"");const I=mIdx();
+  const tasks=list("tasks").filter(t=>!t.done&&(k==="cand"?t.candidateId===o.id:t.clientId===o.id)).sort((a,b)=>(a.due||"9")<(b.due||"9")?-1:1);
+  const files=(()=>{try{return drFiles(k==="cand"?"cand":"client",o.id)}catch(e){return[]}})();
+  let qual,info,extra="";
+  if(k==="cand"){const s=leadScore(o,I),[pl,pc]=mPot(s);
+    qual=`<div class="mq"><div><small>Potential</small><b style="color:${pc}">${pl}</b></div><div><small>Lead stage</small><b>${esc(mStatus(o,I))}</b></div><div><small>Expects</small><b>${o.expectedSalary?money(o.expectedSalary):"—"}</b></div></div><div class="mscore"><i style="width:${s*10}%;background:${pc}"></i></div><div class="small muted" style="margin-top:4px">Lead score ${s.toFixed(1)} / 10 — grows with complete details, interest on calls and recent contact.</div>`;
+    info=[["Role",o.role],["Category",o.vertical],["Area",o.location],["Native",o.hometown],["Experience",o.expYears!=null&&o.expYears!==""?o.expYears+" yr":""],["Current salary",o.currentSalary?money(o.currentSalary):""],["Education",o.qualification||o.education],["Languages",(o.languages||[]).join(", ")],["Age",o.age],["Source",o.source||(o.sr&&o.sr.selfRegistered?"Website":"")],["Owner",o.owner||o.enteredBy],["Added",o.createdAt?fmtDate(o.createdAt):""],["Phone",mNoDial()?"Hidden on phone":o.phone]];
+    const dp=mDups(o);if(dp.length)extra=`<div class="mbox"><div class="mbh">⚠️ Possible duplicates (${dp.length})</div>${dp.map(x=>`<div class="mrow" data-act="cand" data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="muted small">${esc([x.role,x.location].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>`}
+  else{const reqs=list("requirements").filter(r=>r.clientId===o.id&&!["Filled","Lost"].includes(r.status));
+    qual=`<div class="mq"><div><small>Stage</small><b>${esc(o.stage||"Lead")}</b></div><div><small>Open roles</small><b>${reqs.length}</b></div><div><small>Deal size</small><b>${o.dealSize?money(o.dealSize):"—"}</b></div></div>`;
+    info=[["Industry",o.industry],["City",o.city],["Contact",o.contactName],["Phone",recLock()?"":o.contactPhone],["Next step",o.nextAction],["Added",o.createdAt?fmtDate(o.createdAt):""]];
+    if(reqs.length)extra=`<div class="mbox"><div class="mbh">📋 Open requirements (${reqs.length})</div>${reqs.map(r=>`<a class="mrow" href="#requirements"><span>${esc(r.title||r.role||"Requirement")}</span><span class="muted small">${esc([r.count?r.count+" needed":"",r.status].filter(Boolean).join(" · "))}</span></a>`).join("")}</div>`}
+  const tl=mTimeline(k,o);const sub=k==="cand"?[o.role,o.location].filter(Boolean).join(" · "):[o.industry,o.city].filter(Boolean).join(" · ");
+  return`<div class="mdet" data-id="${esc(o.id)}"><div class="mhd"><button class="mic" data-act="mDetBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="mtt" style="font-size:18px">${k==="cand"?"Candidate":"Client"}</div><button class="mic" data-act="mDetFull" aria-label="Open full page"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M10 5H5v14h14v-5"/></svg></button></div>
+   <div class="mhero">${mAv(o.name,68)}<div style="min-width:0"><div class="mhn">${esc(o.name||"")}</div><div class="mhs">${esc(sub)}</div>${(o.tags||[]).length?`<div style="margin-top:6px">${o.tags.slice(0,6).map(t=>`<span class="mtag">${esc(t)}</span>`).join("")}</div>`:""}</div></div>
+   ${mActBar(k,o,ph)}
+   <div class="mdbody">
+    <div class="mbox"><div class="mbh">Qualifiers</div>${qual}</div>
+    <div class="mbox"><div class="mbh">🔔 Tasks & follow-ups <button class="mlink" data-act="mDetFu">+ Add</button></div>${tasks.length?tasks.slice(0,8).map(t=>`<div class="mrow"><span>${esc(t.title||"Follow-up")}<br><span class="small ${t.due&&t.due<today()?"mlate":"muted"}">${t.due?esc(mDstr(t.due)):"No date"}${mTm(t)?" · "+mTm(t):""}${t.owner?" · "+esc(t.owner):""}</span></span><span style="display:flex;gap:6px"><button class="msnz" data-act="mSnooze" data-id="${esc(t.id)}">⏰</button><button class="mdone" data-act="hlDone" data-id="${esc(t.id)}">✓</button></span></div>`).join(""):`<div class="muted small" style="padding:6px 0">No open follow-up. Tap 🔔 to set one with a time.</div>`}</div>
+    ${extra}
+    <div class="mbox"><div class="mbh">Details</div>${info.filter(r=>r[1]!=null&&r[1]!=="").map(r=>`<div class="mkv"><small>${r[0]}</small><span>${esc(String(r[1]))}</span></div>`).join("")}</div>
+    <div class="mbox"><div class="mbh">📎 Attachments (${files.length}) <button class="mlink" data-act="mDetAttach">+ Add</button></div>${files.slice(0,6).map(f=>`<div class="mrow"><span>${esc(f.name||"file")}</span><span class="muted small">${esc(f.kind||"")} · ${ago(f.at)}</span></div>`).join("")||`<div class="muted small" style="padding:6px 0">No files yet — add a photo, resume, Aadhaar or a voice note.</div>`}</div>
+    <div class="mbox"><div class="mbh">🕑 Timeline</div>${tl.length?tl.map(x=>`<div class="mtl"><span class="mti">${x.i}</span><div><div>${esc(x.t||"")}</div><div class="small muted">${ago(x.at)}${x.s?" · "+esc(x.s):""}</div></div></div>`).join(""):`<div class="muted small" style="padding:6px 0">No calls or notes yet.</div>`}</div>
+   </div>
+   <div class="mcmt"><button class="mic3" data-act="mDetAttach" aria-label="Attach">📎</button><input id="mCmt" placeholder="Write a note…" value="${esc(S.mCmt||"")}"><button class="mic3 ${M3.sr?"on":""}" data-act="mDictate" aria-label="Speak">🎤</button><button class="mic3 msend" data-act="mCmtSend" aria-label="Save">➤</button></div>
+   <input type="file" id="mFile" multiple accept="image/*,application/pdf,.doc,.docx,audio/*" style="display:none"></div>`}
+{const _b=VIEWS.m.body;VIEWS.m.body=function(){if(S.mDet&&mPhone()){const h=mDetail();if(h)return h+mDrawer()}return _b.apply(this,arguments)}}
+{const st=document.createElement("style");st.textContent=`
+.mfubar{background:var(--card,#fff);padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.mwho{padding:9px 10px;border:1px solid #d7dde8;border-radius:10px;font-size:15px;background:#fff}
+.mchips{display:flex;gap:8px;overflow-x:auto}.mchip{flex:none;border:1px solid #cfd6e2;background:#fff;border-radius:18px;padding:7px 12px;font-size:14px;cursor:pointer;display:flex;gap:6px;align-items:center}.mchip b{background:#eef1f6;border-radius:10px;padding:0 7px;font-size:12px}.mchip.on{background:#2e3e50;color:#fff;border-color:#2e3e50}.mchip.on b{background:rgba(255,255,255,.2)}
+.msnz{border:0;background:#fff3d6;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer}
+.mdet{background:var(--bg,#f0f2f5);min-height:100vh;padding-bottom:84px}
+.mhero{display:flex;gap:14px;align-items:center;background:#2e3e50;color:#fff;padding:4px 16px 18px}.mhn{font-size:21px;font-weight:700}.mhs{opacity:.85;font-size:14px;margin-top:2px}.mtag{display:inline-block;background:rgba(255,255,255,.18);border-radius:10px;padding:2px 8px;font-size:12px;margin:0 4px 4px 0}
+.mabar{display:flex;gap:4px;overflow-x:auto;background:var(--card,#fff);padding:10px 8px;box-shadow:0 2px 6px rgba(0,0,0,.08);position:sticky;top:66px;z-index:15}
+.mab{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#2b3440;cursor:pointer}.mab span{width:44px;height:44px;border-radius:50%;background:#eef4fb;display:grid;place-items:center;font-size:20px}.mab small{font-size:11.5px;color:#556}
+.mdbody{padding:10px;display:flex;flex-direction:column;gap:10px}
+.mbox{background:var(--card,#fff);border-radius:12px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.07)}.mbh{font-weight:700;font-size:14.5px;color:#2e3e50;margin-bottom:8px;display:flex;align-items:center;gap:8px}.mlink{margin-left:auto;border:0;background:none;color:#1e88e5;font-weight:600;cursor:pointer;font-size:14px}
+.mq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mq div{background:#f5f7fa;border-radius:10px;padding:8px}.mq small{display:block;color:#889;font-size:11.5px}.mq b{font-size:14.5px}
+.mscore{height:8px;background:#eef1f6;border-radius:6px;margin-top:10px;overflow:hidden}.mscore i{display:block;height:100%;border-radius:6px}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f0f2f5;text-decoration:none;color:inherit;cursor:pointer}.mrow:first-of-type{border-top:0}.mlate{color:#e53935}
+.mkv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #f0f2f5}.mkv:first-of-type{border-top:0}.mkv small{color:#889;font-size:13px}.mkv span{text-align:right;font-size:14.5px}
+.mtl{display:flex;gap:10px;padding:8px 0;border-top:1px solid #f0f2f5;font-size:14px}.mtl:first-of-type{border-top:0}.mti{width:26px;text-align:center;flex:none}
+.mcmt{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:6px;align-items:center;background:var(--card,#fff);padding:8px 10px;box-shadow:0 -2px 10px rgba(0,0,0,.12)}.mcmt input{flex:1;min-width:0;padding:11px 14px;border:1px solid #d7dde8;border-radius:22px;font-size:16px}
+.mic3{border:0;background:#eef1f6;border-radius:50%;width:42px;height:42px;font-size:18px;flex:none;cursor:pointer}.mic3.on{background:#e53935;color:#fff;animation:mpulse 1s infinite}.msend{background:#1fb595;color:#fff}
+@keyframes mpulse{50%{opacity:.6}}
+.mrecbar{position:fixed;left:12px;right:12px;bottom:74px;z-index:31;background:#e53935;color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.25)}.mrecbar button{margin-left:auto;border:0;background:#fff;color:#e53935;border-radius:18px;padding:7px 14px;font-weight:700}`;document.head.appendChild(st)}
+const mDetObj=()=>{const d=S.mDet;return d?(d.k==="cand"?cand(d.id):client(d.id)):null};
+const mDetRefs=()=>S.mDet.k==="cand"?{candidateId:S.mDet.id}:{clientId:S.mDet.id};
+function mRecStop(save){const r=M3.rec;if(!r)return;M3.save=save;try{r.stop()}catch(e){}}
+function mRecDraw(){let b=$("#mRecBar");if(!M3.rec){if(b)b.remove();return}if(!b){document.body.insertAdjacentHTML("beforeend",`<div class="mrecbar" id="mRecBar">🎙 <span id="mRecT">Recording… 0s</span><button data-act="mVoiceStop">Stop & save</button></div>`)}}
+const V75_ACTS={
+  cand:el=>{const id=el.dataset.id;if(S.route==="m"&&mPhone()&&cand(id)){S.mDet={k:"cand",id};S.mCmt="";scheduleRender();window.scrollTo(0,0)}else openDrawer("cand",id)},
+  client:el=>{const id=el.dataset.id;if(S.route==="m"&&mPhone()&&client(id)){S.mDet={k:"client",id};S.mCmt="";scheduleRender();window.scrollTo(0,0)}else openDrawer("client",id)},
+  mDetBack:()=>{S.mDet=null;mRecStop(false);scheduleRender()},
+  mDetFull:()=>{const d=S.mDet;if(d)openDrawer(d.k,d.id)},
+  mFuF:el=>{S.mFuF=el.dataset.v;scheduleRender()},
+  mSnooze:el=>{const t=D().tasks[el.dataset.id];if(!t)return;const nd=mIsoAdd(t.due&&t.due>today()?t.due:today(),1);const ch={due:nd};if(t.dueAt){const o=new Date(t.dueAt),x=new Date(nd+"T00:00");x.setHours(o.getHours(),o.getMinutes());ch.dueAt=x.getTime()}patch("tasks",t.id,ch);toast("Moved to "+mDstr(nd));scheduleRender()},
+  mDetFu:()=>{const o=mDetObj();if(!o)return;const d=S.mDet;
+    openForm("Follow-up · "+o.name,[{k:"due",l:"Date",t:"date"},{k:"time",l:"Time (reminder rings)",t:"time"},{k:"title",l:"What to do",ph:d.k==="cand"?"Call back about the job":"Call about the requirement"}],{due:mIsoAdd(today(),1),time:typeof tmNextSlot==="function"?tmNextSlot():"11:00",title:d.k==="cand"?"Call back":"Follow up"},v=>{if(!v.due)return;
+      const t={title:v.title||"Follow up",due:v.due,time:v.time||"",owner:S.me,done:false,createdAt:now()};if(v.time){const x=new Date(v.due+"T"+v.time);if(!isNaN(x))t.dueAt=x.getTime()}Object.assign(t,mDetRefs());put("tasks",uid("t"),t);
+      if(d.k==="client")patch("clients",d.id,{nextFollowUp:v.due,nextFollowTime:v.time||"",nextAction:v.title||""});toast("Follow-up set · "+mDstr(v.due)+(v.time?" "+v.time:""));scheduleRender()})},
+  mDetNote:()=>{const i=$("#mCmt");if(i){i.focus();i.scrollIntoView({block:"center"})}},
+  mCmtSend:()=>{const i=$("#mCmt"),v=(i&&i.value||"").trim();if(!v||!S.mDet)return;log(v,Object.assign({kind:"note"},mDetRefs()));if(S.mDet.k==="cand")patch("candidates",S.mDet.id,{lastContactAt:now(),updatedAt:now()});S.mCmt="";if(i)i.value="";toast("Note saved");scheduleRender()},
+  mDetAttach:()=>{const f=$("#mFile");if(f)f.click()},
+  mDictate:()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Speaking to type isn't supported here — use 🎙 Voice note instead");return}
+    if(M3.sr){try{M3.sr.stop()}catch(e){}M3.sr=null;scheduleRender();return}const r=new SR();r.lang=lsget("myc_sr_lang")||"en-IN";r.interimResults=true;r.continuous=false;const base=($("#mCmt")||{}).value||"";
+    r.onresult=e=>{let s="";for(const x of e.results)s+=x[0].transcript;const i=$("#mCmt");if(i){i.value=(base?base+" ":"")+s;S.mCmt=i.value}};r.onend=()=>{M3.sr=null;scheduleRender()};r.onerror=()=>{M3.sr=null;scheduleRender()};
+    M3.sr=r;try{r.start()}catch(e){M3.sr=null}scheduleRender()},
+  mVoice:async()=>{if(M3.rec){mRecStop(true);return}if(!S.mDet)return;if(!navigator.mediaDevices||!window.MediaRecorder){toast("Voice notes aren't supported on this phone");return}
+    let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast("Allow the microphone to record a voice note");return}
+    const det=Object.assign({},S.mDet),r=new MediaRecorder(s);M3.rec=r;M3.chunks=[];M3.save=true;M3.t0=now();r.ondataavailable=e=>{if(e.data&&e.data.size)M3.chunks.push(e.data)};
+    r.onstop=async()=>{s.getTracks().forEach(t=>t.stop());const save=M3.save,secs=Math.round((now()-M3.t0)/1000);M3.rec=null;mRecDraw();clearInterval(M3.tk);if(!save||!M3.chunks.length)return;
+      const type=r.mimeType||"audio/webm",ext=/mp4|aac/.test(type)?".m4a":/ogg/.test(type)?".ogg":".webm";const f=new File(M3.chunks,"Voice note "+new Date().toLocaleString("en-IN").replace(/[/:,]/g,"-")+ext,{type});
+      const refs=det.k==="cand"?{candidateId:det.id}:{clientId:det.id};
+      if(typeof drReady==="function"&&drReady()){await drUpload(det.k==="cand"?"cand":"client",det.id,[f],"Other");log("🎙 Voice note ("+secs+"s) added",Object.assign({kind:"note"},refs))}else toast("Voice notes are saved in the cloud version")};
+    r.start();mRecDraw();M3.tk=setInterval(()=>{const t=$("#mRecT");if(t)t.textContent="Recording… "+Math.round((now()-M3.t0)/1000)+"s";if(now()-M3.t0>180e3)mRecStop(true)},500)},
+  mVoiceStop:()=>mRecStop(true),
+  mCheckin:()=>{const d=S.mDet;if(!d||!navigator.geolocation){toast("Location isn't available on this phone");return}toast("Getting your location…");
+    navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(5),lo=p.coords.longitude.toFixed(5);log(`📍 ${S.me||"Team"} checked in at the client — maps: https://maps.google.com/?q=${la},${lo} (±${Math.round(p.coords.accuracy)} m)`,{clientId:d.id,kind:"note"});patch("clients",d.id,{lastVisitAt:now()});toast("Check-in saved");scheduleRender()},
+      ()=>toast("Allow location to check in"),{enableHighAccuracy:true,timeout:15000})},
+  mShare:async()=>{const o=mDetObj();if(!o)return;const k=S.mDet.k;
+    const txt=k==="cand"?[`*${o.name}*`,o.role&&"Role: "+o.role,o.location&&"Area: "+o.location,o.expYears!=null&&o.expYears!==""&&"Experience: "+o.expYears+" yr",o.expectedSalary&&"Expects: "+money(o.expectedSalary),(o.languages||[]).length&&"Languages: "+o.languages.join(", "),"— Spore Manpower"].filter(Boolean).join("\n")
+      :[`*${o.name}*`,o.industry,o.city,o.nextAction&&"Next: "+o.nextAction].filter(Boolean).join("\n");
+    try{if(navigator.share){await navigator.share({title:o.name,text:txt});return}}catch(e){if(e&&e.name==="AbortError")return}
+    try{await navigator.clipboard.writeText(txt);toast("Copied — paste it anywhere (no phone number included)")}catch(e){toast("Couldn't share on this phone")}}
+};
+document.addEventListener("change",e=>{const t=e.target;if(!t)return;
+  if(t.id==="mFile"&&S.mDet&&t.files&&t.files.length){const d=S.mDet;const fl=[...t.files];t.value="";if(typeof drReady==="function"&&drReady())drUpload(d.k==="cand"?"cand":"client",d.id,fl,fl.map(f=>/^image\//.test(f.type)?"Photo":/pdf|word|doc/i.test(f.type+f.name)?"Resume":"Other"));else toast("Files are saved in the cloud version")}
+  if(t.dataset&&t.dataset.chg==="mFuWho"){S.mFuWho=t.value;scheduleRender()}});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="mCmt")S.mCmt=e.target.value});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.id==="mCmt"){e.preventDefault();V75_ACTS.mCmtSend()}});
+/* leaving the phone screen closes the lead page; Android back button goes back to the list */
+window.addEventListener("hashchange",()=>{if(location.hash!=="#m"&&S.mDet){S.mDet=null;mRecStop(false)}});
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7640,7 +7774,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
