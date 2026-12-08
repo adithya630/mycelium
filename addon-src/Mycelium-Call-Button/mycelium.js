@@ -41,11 +41,25 @@
     if (o.name && o.name === o.name.toUpperCase()) o.name = o.name.toLowerCase().replace(/\b([a-z])/g, (x) => x.toUpperCase());
     return o;
   }
+  const HEADS = /^(skills?|key skills?|languages?( known)?|education|qualification|experience|total experience|current salary|expected salary|salary|location|current location|preferred locations?|job role|role|designation|category|department|current company|company|gender|age)$/i;
+  const LANGS = ["Tamil", "English", "Hindi", "Telugu", "Kannada", "Malayalam", "Marathi", "Bengali", "Urdu", "Gujarati", "Punjabi", "Odia"];
+  function parseFull(full, core) {
+    const raw = String(full || "").split("\n").map((x) => x.trim()).filter(Boolean), J = [];
+    for (let i = 0; i < raw.length; i++) { if (HEADS.test(raw[i]) && raw[i + 1] && !HEADS.test(raw[i + 1]) && !/[:\-–]\s*\S/.test(raw[i])) { J.push(raw[i] + ": " + raw[i + 1]); i++; } else J.push(raw[i]); }
+    const o = parseCard(J.join("\n")); delete o.name; let m;
+    for (const l of J) {
+      if (!o.skills && (m = l.match(/^(?:key )?skills?\s*[:\-–]\s*(.{2,400})$/i))) o.skills = m[1].trim();
+      if (!o.languages && (m = l.match(/^languages?(?: known)?\s*[:\-–]\s*(.{2,120})$/i))) { const got = LANGS.filter((x) => new RegExp("\\b" + x + "\\b", "i").test(m[1])); if (got.length) o.languages = got; }
+      if (!o.role && (m = l.match(/^(?:job role|category|department|looking for|preferred (?:role|job))\s*[:\-–]\s*([A-Za-z][A-Za-z &/.,()-]{2,60})$/i))) o.role = m[1].trim();
+      if (!o.expectedSalary && (m = l.match(/^salary\s*[:\-–]\s*(?:₹|rs\.?|inr)?\s*([\d,]{4,9})/i))) { const v = money(m[1]); if (v) o.expectedSalary = v; }
+    }
+    return Object.assign(o, core); // what was read from the person's own small block wins
+  }
   async function fillEntry(ph, cap) {
     if (!cap) return;
-    const o0 = parseCard(cap.text, ph); if (cap.job && !o0.role) o0.role = cap.job;
+    const o0 = parseFull(cap.full || cap.text, parseCard(cap.text, ph)); if (cap.job && !o0.role) o0.role = cap.job;
     // Mycelium puts these into the form it opens on a call (the Spore form). An older Mycelium ignores this message.
-    window.postMessage({ type: "myc-call-capture", phone: ph, fields: o0, source: cap.source || "" }, location.origin);
+    window.postMessage({ type: "myc-call-capture", phone: ph, fields: o0, source: cap.source || "", text: String(cap.full || cap.text || "").slice(0, 6000) }, location.origin);
     await sleep(1800); if (location.hash !== "#entry") return; // only the quick Data entry page is filled from here
     const p = await until(() => { const i = $('[data-desk="phone"]'); return i && i.value.replace(/\D/g, "").slice(-10) === ph ? i : null; }, 8000); if (!p) return; // Data entry is not showing this number: leave it alone
     await sleep(900); // Mycelium first looks the number up; a person already on file keeps their saved details
@@ -99,9 +113,9 @@
     const res = (ok, text) => send({ t: "dialResult", from, ok, text });
     const ready = await until(() => $("#lnBar") || $("#vbody") || signedOut(), 25000);
     if (signedOut() || !ready) { warn("Sign in to Mycelium first, then press ➕ Form again."); res(false, "Sign in to Mycelium first, then press ➕ Form again."); return; }
-    const o = parseCard(cap && cap.text, ph); if (cap && cap.job && !o.role) o.role = cap.job;
+    const o = parseFull(cap && (cap.full || cap.text), parseCard(cap && cap.text, ph)); if (cap && cap.job && !o.role) o.role = cap.job;
     if (!ph && !o.name) { res(false, "Couldn't read a name or number here. Select the candidate's details on the page, right-click → ➕ Fill the Spore form."); return; }
-    window.postMessage({ type: "myc-capture-add", phone: ph || "", fields: o, source: (cap && cap.source) || "" }, location.origin);
+    window.postMessage({ type: "myc-capture-add", phone: ph || "", fields: o, source: (cap && cap.source) || "", text: String((cap && (cap.full || cap.text)) || "").slice(0, 6000) }, location.origin);
     const n = ["name", "age", "gender", "expYears", "location", "qualification", "expectedSalary", "currentSalary", "role", "currentEmployer"].filter((k) => o[k] != null && o[k] !== "").length;
     res(true, "Spore form opened in Mycelium" + (n ? " with " + n + " detail" + (n > 1 ? "s" : "") + " filled in" : "") + " — check and press Save.");
   }

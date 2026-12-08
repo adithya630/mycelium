@@ -18,6 +18,21 @@
     }
     return best;
   }
+  // the whole card of the same person: grows past the small block until the next person's card, a second number, or the page frame
+  const OTHER = /(view|show|unlock|get)\s+(phone|mobile|contact|number)|^call( now| hr| candidate)?$|whatsapp/i;
+  function wholeCard(el) {
+    let best = null, cur = el;
+    for (let i = 0; i < 18 && cur && cur !== document.body && cur !== document.documentElement; i++, cur = cur.parentElement) {
+      const t = cur.innerText || ""; if (t.length > 6000 || phonesIn(t).length > 1) break;
+      if (t.length >= 30 && linesOf(t).length >= 3) best = cur;
+      const p = cur.parentElement; if (!p || linesOf(t).length < 4) continue;
+      const sig = (x) => x.tagName + "|" + (typeof x.className === "string" ? x.className.trim() : "");
+      const mine = sig(cur); let stop = false;
+      for (const x of p.children) { if (x === cur || sig(x) !== mine) continue; const xt = x.innerText || ""; if (xt.length >= 30 && (phonesIn(xt).length || linesOf(xt).some((l) => OTHER.test(l)))) { stop = true; break; } }
+      if (stop) break; // the parent is the list of candidates
+    }
+    return best;
+  }
   function behind(nm, pop) { // the list card of the person named in a pop-up — one person only
     try {
       const it = document.evaluate('//*[not(self::script) and not(self::style)]/text()[normalize-space(.)="' + nm.replace(/"/g, "") + '"]', document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
@@ -37,12 +52,13 @@
   }
   const BTN = /^(📞.*|view (phone|mobile|contact)( number)?|show (phone|number|contact)( number)?|call( now| candidate)?|whatsapp|send sms|sms|contact( now| candidate)?|unlock(ed)?( contact| profile)?|add to favou?rites|shortlist(ed)?|reject(ed)?|download( resume| cv)?|share|copy|view profile|is this candidate relevant\??|locked|last active.*|applied to .*similar.*|unlocked .*ago.*)$/i;
   function capture(el, ph) {
-    const out = { source: portal(), job: "", text: "" };
+    const out = { source: portal(), job: "", text: "", full: "" };
     try {
+      const big = el && wholeCard(el); if (big) out.full = linesOf(big.innerText).filter((l) => !BTN.test(l) && l.length <= 400 && !(phonesIn(l).length && l.replace(/\D/g, "").length <= 12)).slice(0, 160).join("\n").slice(0, 6000);
       const card = el && cardOf(el); if (card) out.text = linesOf(card.innerText).filter((l) => !BTN.test(l) && l.length <= 160 && !(phonesIn(l).length && l.replace(/\D/g, "").length <= 12)).slice(0, 40).join("\n");
       // the number is shown in a pop-up over the list (Job Hai: "Call <name> on this number"): add that person's own card from the page behind it
       const nm = (out.text.match(/^call\s+([A-Za-z][A-Za-z .']{1,40}?)\s+on this number$/im) || [])[1];
-      if (nm) { const more = behind(nm, card); out.text = "Name: " + nm + (more ? "\n" + more : ""); }
+      if (nm) { const more = behind(nm, card); out.text = "Name: " + nm + (more ? "\n" + more : ""); out.full = out.text; }
       const h = document.querySelector("h1"); const jt = h ? h.innerText.replace(/\s+/g, " ").trim() : ""; if (jt && jt.length <= 60 && !/\d{5}/.test(jt) && !/^(database|candidates?|applicants?|applications?|responses?|dashboard|search( results)?|home|jobs?|my jobs)$/i.test(jt)) out.job = jt;
     } catch (e) { /* the number alone is still sent */ }
     return out;

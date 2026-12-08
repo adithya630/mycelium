@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mycelium Call Button",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Job portals: a \ud83d\udcde button calls the candidate on the Spore line, and a \u2795 button copies the candidate's details (name, age, experience, area, salary, education) into the Spore form in Mycelium \u2014 nothing is typed by hand.",
   "action": {
     "default_title": "Open Mycelium",

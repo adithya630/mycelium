@@ -476,6 +476,7 @@ if(REC){
     document.querySelectorAll(".ta-list,.sugg").forEach(x=>{x.style.display="none"});
     callTyped=false;try{window.scrollTo(0,0)}catch(x){}parent.postMessage({type:"spore-form-filled",ok:true,phone:ph},location.origin)};
   window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.type==="spore-form-fill")callFill(e.data)});
+  window.addEventListener("message",e=>{if(e.origin===location.origin&&e.source===parent&&e.data&&e.data.type==="spore-form-submit"){const b=byId("submitBtn");if(b&&!b.disabled)b.click()}});
   /* AI call capture: values heard on the call come in as yellow drafts. Only empty fields are filled; each draft must be
      confirmed (✓) or corrected before the form can be saved; red = the AI was not sure. The phone number is never taken from speech. */
   const aiCss=document.createElement("style");aiCss.textContent=".aiDraft{background:#fff7d6!important;outline:2px solid #e8b400;outline-offset:1px}.aiDraft.aiLow{background:#ffecec!important;outline-color:#d33}.aiTag{display:inline-flex;gap:6px;align-items:center;margin:4px 0 0;font:12px/1.3 system-ui,sans-serif;color:#7a5210}.aiTag.low{color:#b3261e}.aiTag button{border:1px solid currentColor;background:#fff;color:inherit;border-radius:8px;padding:1px 8px;cursor:pointer;font:inherit}";document.head.appendChild(aiCss);

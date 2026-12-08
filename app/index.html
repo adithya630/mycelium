@@ -4541,7 +4541,7 @@ lnCapture=function(ph){if(!ph)return;const w=callWho(ph);if(w.kind==="client")re
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data)return;
   if(e.data.type==="myc-call-capture"&&e.source===window){const ph=digits(e.data.phone);if(ph.length!==10)return;S.capExtra={phone:ph,fields:e.data.fields||{},source:String(e.data.source||""),at:now()};
     if(S.capFill&&S.capFill.phone===ph){S.capFill={phone:ph,fields:S.capExtra.fields,source:S.capExtra.source,at:now()};lcSend(0)}}
-  else if(e.data.type==="spore-form-filled"&&S.capFill&&digits(e.data.phone)===S.capFill.phone){S.capFill.ack=true;if(e.data.busy)toast("The Spore form still has an unsaved entry — save it to take the new caller's details")}
+  else if(e.data.type==="spore-form-filled"&&S.capFill&&digits(e.data.phone)===S.capFill.phone){S.capFill.ack=true;void 0}
   else if(e.data.type==="spore-form-ready"&&S.capFill&&now()-S.capFill.at<30000){S.capFill.ack=false;lcSend(0)}});
 function lcCard(){if(!lnCan()||!allowed("sporeform"))return"";const desk=lsget("myc_call_form")==="desk";return`<div class="card" style="margin-bottom:12px;padding:12px 16px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="small">Form that opens on a call</b><button class="chip ${desk?"":"on"}" data-act="lcForm" data-v="spore">Spore form (full)</button><button class="chip ${desk?"on":""}" data-act="lcForm" data-v="desk">Quick data entry</button><span class="small muted">The number, and details read from the job portal, go into it automatically.</span></div></div>`}
 {const _b20=VIEWS.calls.body;VIEWS.calls.body=function(){return _b20.apply(this,arguments)+lcCard()}}
@@ -5751,7 +5751,7 @@ const V52_ACTS={
   mWeek:el=>{const d=new Date((S.mDay||today())+"T00:00");d.setDate(d.getDate()+Number(el.dataset.v));S.mDay=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");scheduleRender()}
 };
 /* ===== v53 · "Chrome add-on" option in the menu for everyone (Set up page is hidden from recruiters) ===== */
-const ADDON_NEED="1.8";
+const ADDON_NEED="1.9";
 const addonVer=()=>document.documentElement.dataset.mycAddon||"";
 function addonIcon(){return'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v3a2 2 0 1 0 4 0V3h2a2 2 0 0 1 2 2v4h-3a2 2 0 1 0 0 4h3v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>'}
 {const _rc=renderChrome;renderChrome=function(){const r=_rc.apply(this,arguments);try{const nav=$("#nav");if(nav&&!nav.querySelector(".addonLink")&&!mPhone()){const v=addonVer(),ok=v>=ADDON_NEED;
@@ -6070,6 +6070,47 @@ function candStageLine(c){
 {const _sv=lnDispoSave;lnDispoSave=function(){const d=LN.dispo;const w=d&&d.phone?callWho(d.phone):{};const cid=w.kind==="cand"?w.id:"";const stage=d&&d.cstage;const r=_sv.apply(this,arguments);try{if(stage&&cid&&LN.dispo===null)cstageApply(cid,stage)}catch(e){}return r}}
 const V58_ACTS={
   ldStage:el=>{const d=LN.dispo;if(!d)return;d.cstage=d.cstage===el.dataset.v?"":el.dataset.v;document.querySelectorAll("#ldStage .chip").forEach(c=>c.classList.toggle("on",!!d.cstage&&c.dataset.v===d.cstage))}
+};
+/* ===== v59 · exact copy of the portal profile kept on the candidate, AI read of that copy, and a clear choice when the form still holds another person ===== */
+const PT={};
+function ptFind(ph){return listAll("candidates").find(c=>digits(c.phone)===ph||digits(c.altPhone)===ph)}
+function ptStore(ph){const P=PT[ph];if(!P||now()-P.at>30*60000)return;const c=ptFind(ph);
+  if(!c){if(S.ai&&P.call)ptAi(ph);return}
+  if(can("cand.edit")){const m={};if(c.portalText!==P.text){m.portalText=P.text;m.portalSrc=P.source||"Job portal";m.portalAt=P.at}
+    const f=P.fields||{};if(f.skills&&!c.skills)m.skills=String(f.skills).slice(0,1500);if(Array.isArray(f.languages)&&f.languages.length&&!(c.languages||[]).length)m.languages=f.languages.slice(0,8);
+    if(Object.keys(m).length){m.updatedAt=now();patch("candidates",c.id,m)}}
+  if(S.ai)ptAi(ph)}
+async function ptAi(ph){const P=PT[ph];if(!P||!S.ai||P.aiBusy||P.aiDone)return;P.aiBusy=true;
+  try{const r=await S.ai.json(aiPrompt("One candidate's profile, copied exactly from the job portal"+(P.source?" "+P.source:"")+". Use only what is written here.\n\n"+P.text,false),{modelTier:"default"});
+    P.aiDone=true;const a=((Array.isArray(r)?r:(r&&r.candidates)||[]).filter(Boolean).map(normCand))[0];if(!a)return;
+    delete a.phone;delete a.altPhone; // the number only ever comes from the number that was dialled
+    let c=ptFind(ph);
+    if(!c){if(!a.name||!P.call)return;const f=Object.assign({},a,P.fields,{qualification:(P.fields||{}).qualification||a.education||""});const r2=capSave(ph,f,P.source);if(!r2)return;c=cand(r2.id);
+      if(S.capCard&&S.capCard.phone===ph){S.capCard=Object.assign({},S.capCard,{id:r2.id,mode:r2.mode,fields:f});capBox()}ptStore(ph)}
+    c=ptFind(ph);if(!c||!can("cand.edit"))return;const m={},got=[],emp=v=>v==null||v===""||(Array.isArray(v)&&!v.length);
+    [["role","role"],["vertical","vertical"],["location","location"],["expYears","experience"],["currentSalary","current salary"],["expectedSalary","expected salary"],["availability","availability"],["gender","gender"],["skills","skills"],["currentEmployer","company"],["hometown","native place"],["languages","languages"],["otherRoles","other roles"],["skillsList","skill tags"]].forEach(([k,l])=>{if(emp(c[k])&&!emp(a[k])){m[k]=a[k];got.push(l)}});
+    if(emp(c.qualification)&&a.education){m.qualification=a.education;got.push("education")}
+    if(got.length){m.updatedAt=now();m.portalAiAt=now();patch("candidates",c.id,m);log("✨ AI read the portal profile — filled: "+got.join(", "),{candidateId:c.id,kind:"note"});if(S.capCard&&S.capCard.phone===ph)capBox();scheduleRender()}
+  }catch(e){}finally{P.aiBusy=false}}
+window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window||!e.data)return;const t=e.data.type;if(t!=="myc-call-capture"&&t!=="myc-capture-add")return;
+  const ph=digits(e.data.phone),text=String(e.data.text||"").slice(0,6000);if(ph.length!==10||text.replace(/\s/g,"").length<40)return;
+  PT[ph]={text,source:String(e.data.source||""),fields:e.data.fields||{},at:now(),call:t==="myc-call-capture"};setTimeout(()=>ptStore(ph),500)});
+{const _cs=capSave;capSave=function(ph){const r=_cs.apply(this,arguments);try{const p=digits(ph);if(r&&PT[p]&&!PT[p].aiBusy)setTimeout(()=>ptStore(p),50)}catch(e){}return r}}
+{const _sf=sporeFormSave;sporeFormSave=function(d){const r=_sf.apply(this,arguments);try{const p=digits(d&&d.phone);if(r&&r.ok!==false&&PT[p])setTimeout(()=>ptStore(p),300);
+   if(r&&r.ok!==false&&S.sfNext){const nx=S.sfNext;S.sfNext=null;sfBusyHide();setTimeout(()=>{S.capFill={phone:nx.phone,fields:nx.fields,source:nx.source,at:now()};lcSend(0)},800)}}catch(e){}return r}}
+{const _cd=candDrawer;candDrawer=function(c){const h=_cd.apply(this,arguments);try{if(!c.portalText)return h;const a='<div class="sec"><h5>Jobs (';if(h.indexOf(a)<0)return h;
+  return h.replace(a,`<div class="sec"><details><summary class="small b" style="cursor:pointer;color:var(--brand2)">📋 Exact copy from ${esc(c.portalSrc||"the job portal")}${c.portalAt?" · "+ago(c.portalAt):""}</summary><pre style="white-space:pre-wrap;font:12.5px/1.55 inherit;background:var(--soft);padding:10px;border-radius:8px;max-height:320px;overflow:auto;margin:8px 0 0">${esc(c.portalText)}</pre></details></div>`+a)}catch(e){return h}}}
+/* the form still shows the last person while a new call starts: ask, never mix two people */
+function sfBusyHide(){const el=$("#sfBusy");if(el)el.remove()}
+function sfBusyShow(ph){const cf=S.capFill&&S.capFill.phone===ph?S.capFill:null;S.sfNext={phone:ph,fields:(cf&&cf.fields)||{},source:(cf&&cf.source)||""};let el=$("#sfBusy");if(!el){el=document.createElement("div");el.id="sfBusy";document.body.appendChild(el)}const w=callWho(ph);
+  el.innerHTML=`<b>The form still has another person's unsaved details</b><div class="small" style="margin:4px 0 10px">You are now with <b>${esc(w.name||ph)}</b>. What should happen to the old entry?</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-act="sfBusySave">💾 Save it, then load the new caller</button><button class="btn sm" data-act="sfBusyDrop" style="color:#b42318">🗑 Discard it, load the new caller</button><button class="btn sm ghost" data-act="sfBusyX">Keep as it is</button></div>`}
+{const st=document.createElement("style");st.textContent="#sfBusy{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:80;width:min(560px,calc(100vw - 24px));background:#fff8e6;color:#1b2a4a;border:1px solid #e0a100;border-left:5px solid #e0a100;border-radius:12px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.22)}";document.head.appendChild(st)}
+window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="spore-form-filled")return;const ph=digits(e.data.phone);if(e.data.busy&&ph.length===10&&S.route==="sporeform")sfBusyShow(ph);else if(e.data.ok)sfBusyHide()});
+window.addEventListener("hashchange",()=>{if(location.hash!=="#sporeform")sfBusyHide()});
+const V59_ACTS={
+  sfBusySave:()=>{const f=$("#sporeFrame");if(f&&f.contentWindow){try{f.contentWindow.postMessage({type:"spore-form-submit"},location.origin)}catch(e){}toast("Saving the old entry — fill anything marked * if it asks")}},
+  sfBusyDrop:()=>{const nx=S.sfNext;S.sfNext=null;sfBusyHide();sfClear(false);if(nx)S.capFill={phone:nx.phone,fields:nx.fields,source:nx.source,at:now()};const f=$("#sporeFrame");if(f)f.src="register.html?rec=1&t="+now();toast("Old entry discarded — loading the new caller")},
+  sfBusyX:()=>{S.sfNext=null;sfBusyHide()}
 };
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
@@ -6770,7 +6811,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
