@@ -145,7 +145,7 @@ const lineOf = (eps, uid8) => eps.filter((e) => e.alias === 'myc-' + uid8 || e.a
 function ring(env, base, q, eps, From, uuid, timeout, stage) {
   const rec = '<Record action="' + xmlEsc(base + '/recorded') + '" method="POST" redirect="false" startOnDialAnswer="true" maxLength="7200" fileFormat="mp3"/>';
   const act = stage ? ' action="' + xmlEsc(base + '/next' + q) + '" method="POST" redirect="true"' : '';
-  return rec + '<Dial timeout="' + timeout + '" callerId="' + (digits(From) || ourNumber(env)) + '"' + act + '>' + eps.map((e) => '<User sipHeaders="pu=' + uuid.replace(/[^a-zA-Z0-9]/g, '') + '">sip:' + xmlEsc(e.username) + '@phone.plivo.com</User>').join('') + '</Dial>';
+  return rec + '<Dial timeout="' + timeout + '" callerId="' + (digits(From) || ourNumber(env)) + '" callbackUrl="' + xmlEsc(base + '/dialcb') + '" callbackMethod="POST"' + act + '>' + eps.map((e) => '<User sipHeaders="pu=' + uuid.replace(/[^a-zA-Z0-9]/g, '') + '">sip:' + xmlEsc(e.username) + '@phone.plivo.com</User>').join('') + '</Dial>';
 }
 
 /** Plivo asks what to do with a call. Browser → phone: dial out showing that recruiter's number. Phone → a Spore number: follow the routing (hours, menu, chosen recruiter), else ring that number's recruiter(s) or everyone. All recorded. */
@@ -356,6 +356,7 @@ export default {
       if (p === '/ai/announce' && req.method === 'POST') return await announce(req, env);
       const hook = env.HOOK_SECRET && p.startsWith('/hook/' + env.HOOK_SECRET + '/') ? p.slice(('/hook/' + env.HOOK_SECRET + '/').length) : '';
       if ((hook === 'answer' || hook === 'menu' || hook === 'next') && req.method === 'POST') return await answer(req, env, url.origin + '/hook/' + env.HOOK_SECRET, url, hook === 'answer' ? '' : hook);
+      if (hook === 'dialcb') { try { const f = await req.formData(), o = {}; for (const [k, v] of f.entries()) if (/Dial|Cause|Status|Action|BLeg|To$|From$/i.test(k)) o[k] = String(v).slice(0, 80); console.log('dial event', JSON.stringify(o)); } catch (e) {} return XML(''); }
       if (hook === 'hangup' || hook === 'recorded') return XML('');
       return J(req, env, { ok: false, error: 'Not found' }, 404);
     } catch (e) { return J(req, env, { ok: false, error: 'Server error: ' + String((e && e.message) || e).slice(0, 200) }, 500); }
