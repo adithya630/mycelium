@@ -3889,7 +3889,7 @@ function bkHistory(){const h=list("activity").filter(a=>a.kind==="import"&&a.bat
 /* ---------- job portals ---------- */
 const JP_LIST=[{n:"Naukri",u:"https://recruit.naukri.com/"},{n:"WorkIndia",u:"https://www.workindia.in/"},{n:"Apna",u:"https://employer.apna.co/"},{n:"Indeed",u:"https://employers.indeed.com/"},{n:"Job Hai",u:"https://www.jobhai.com/"},{n:"Shine",u:"https://recruiter.shine.com/"},{n:"Foundit",u:"https://recruiter.foundit.in/"},{n:"QuikrJobs",u:"https://www.quikr.com/jobs"},{n:"LinkedIn",u:"https://www.linkedin.com/talent/post-a-job"},{n:"Facebook",u:"https://www.facebook.com/"},{n:"WhatsApp",u:""}];
 const PORTAL_SRC=new Set(JP_LIST.map(p=>p.n).filter(n=>n!=="WhatsApp").concat(["OLX","Instagram","Job portal"]));
-function applyLink(j,p){return regLinkUrl()+"?src="+encodeURIComponent(p)+"&job="+encodeURIComponent(j.id)+"&t="+encodeURIComponent(String(j.title||"").slice(0,60))}
+function applyLink(j,p){return mycRegUrl()+"?src="+encodeURIComponent(p)+"&job="+encodeURIComponent(j.id)+"&t="+encodeURIComponent(String(j.title||"").slice(0,60))}
 function advertText(j,p){const N=n=>Number(n).toLocaleString("en-IN");const sal=j.salaryMin&&j.salaryMax&&j.salaryMax!==j.salaryMin?`₹${N(j.salaryMin)} – ₹${N(j.salaryMax)} per month`:(j.salaryMin||j.salaryMax)?`₹${N(j.salaryMin||j.salaryMax)} per month`:"";
   return[`${j.title}${Number(j.openings)>1?" — "+j.openings+" openings":""}`,j.location?"Location: "+j.location:"",sal?"Salary: "+sal:"",String(j.description||"").trim().slice(0,600),"","Apply in 2 minutes: "+applyLink(j,p),WS[S.ws].name].filter((x,i)=>x||i===4).join("\n")}
 function portalStats(){
@@ -5775,6 +5775,80 @@ const V53_ACTS={
   addonCopy:()=>copyText("chrome://extensions","Address"),
   addonCheck:()=>{closeModal();const v=addonVer();toast(v>=ADDON_NEED?"✓ Add-on "+v+" is working":v?"Old add-on "+v+" — install the new one":"Add-on not found — follow the steps, then press F5");S.shellKey="";render()}
 };
+/* ===== v54 · Spore website registration link: missed / unanswered calls queue, reminders, Tamil + Hindi, admin funnel ===== */
+const REG_SITE="https://sporemanpower.com/register.html";
+function mycRegUrl(){return location.origin+location.pathname.replace(/[^/]*$/,"")+"register.html"}
+regLinkUrl=function(){const v=mainSet().regLink;if(v==="myc")return mycRegUrl();const u=String(v||"").trim();return/^https:\/\/\S+$/.test(u)?u:REG_SITE};
+const regLang=()=>{const l=lsget("myc_reglang")||mainSet().regLang||"en";return["en","ta","hi"].includes(l)?l:"en"};
+const regMissOn=()=>mainSet().regMiss!==false;
+const REG_TXT={
+ en:{hi:n=>`Hello${n?" "+n:""},`,
+  talk:me=>`this is ${me} from Spore Manpower. Thank you for speaking with us. Please register free here (2 minutes) so we can match you with the right job:`,
+  missed:()=>`this is Spore Manpower. Sorry we missed your call — we will call you back shortly. Meanwhile, please register free here (2 minutes):`,
+  noans:me=>`this is ${me} from Spore Manpower. We tried to call you about a job opportunity. Please register free here (2 minutes) and we will call you again:`,
+  remind:()=>`a reminder from Spore Manpower: your registration is still pending. It is free and takes 2 minutes:`,
+  tail:`You can send your photo and resume on this WhatsApp. Friends looking for a job? Forward this message to them.`},
+ ta:{hi:n=>`வணக்கம்${n?" "+n:""},`,
+  talk:me=>`Spore Manpower-இல் இருந்து ${me}. எங்களுடன் பேசியதற்கு நன்றி. உங்களுக்கு ஏற்ற வேலை கிடைக்க, கீழே உள்ள லிங்கில் இலவசமாக பதிவு செய்யுங்கள் (2 நிமிடம்):`,
+  missed:()=>`Spore Manpower. உங்கள் அழைப்பை எடுக்க முடியவில்லை, மன்னிக்கவும். விரைவில் உங்களை அழைக்கிறோம். அதற்குள் கீழே உள்ள லிங்கில் இலவசமாக பதிவு செய்யுங்கள் (2 நிமிடம்):`,
+  noans:me=>`Spore Manpower-இல் இருந்து ${me}. வேலை வாய்ப்பு பற்றி உங்களை அழைத்தோம், தொடர்பு கிடைக்கவில்லை. கீழே உள்ள லிங்கில் இலவசமாக பதிவு செய்யுங்கள், நாங்கள் மீண்டும் அழைக்கிறோம்:`,
+  remind:()=>`Spore Manpower நினைவூட்டல்: உங்கள் பதிவு இன்னும் முடியவில்லை. இலவசம், 2 நிமிடம் போதும்:`,
+  tail:`உங்கள் புகைப்படம் மற்றும் ரெஸ்யூமை இந்த WhatsApp-இல் அனுப்பலாம். வேலை தேடும் நண்பர்களுக்கும் இந்த மெசேஜை அனுப்புங்கள்.`},
+ hi:{hi:n=>`नमस्ते${n?" "+n:""},`,
+  talk:me=>`Spore Manpower से ${me}. हमसे बात करने के लिए धन्यवाद। सही नौकरी पाने के लिए नीचे दिए लिंक पर मुफ़्त रजिस्टर करें (2 मिनट):`,
+  missed:()=>`Spore Manpower. हम आपका कॉल नहीं उठा पाए, क्षमा करें। हम जल्द ही आपको कॉल करेंगे। तब तक नीचे दिए लिंक पर मुफ़्त रजिस्टर करें (2 मिनट):`,
+  noans:me=>`Spore Manpower से ${me}. नौकरी के बारे में हमने आपको कॉल किया था, पर बात नहीं हो पाई। नीचे दिए लिंक पर मुफ़्त रजिस्टर करें, हम दोबारा कॉल करेंगे:`,
+  remind:()=>`Spore Manpower की ओर से याद दिला रहे हैं: आपका रजिस्ट्रेशन अभी बाकी है। यह मुफ़्त है और 2 मिनट लगते हैं:`,
+  tail:`अपनी फोटो और रेज़्यूमे इसी WhatsApp पर भेज सकते हैं। नौकरी ढूँढ रहे दोस्तों को भी यह संदेश भेजें।`}};
+regMsg=function(c,why,lang){const T=REG_TXT[lang||regLang()]||REG_TXT.en;const first=String(c&&c.name||"").split(/\s+/).find(x=>{const y=x.replace(/\./g,"");return y.length>1&&!/^(mr|mrs|ms|miss|dr|smt|shri)$/i.test(y)})||"";
+  const f=T[why]||T.talk;return`${T.hi(first)} ${f(S.me||"the team")}\n${regLinkUrl()}\n\n${T.tail}`};
+function regSentAt(ph,c){if(c)return c.regLinkAt||0;let t=(S.regSent&&S.regSent[ph])||0;list("callevents").forEach(e=>{if(e.regAt&&e.regAt>t&&digits(e.phone)===ph)t=e.regAt});return t}
+function regDone(ph,c){if(c&&c.sr&&c.sr.selfRegistered)return true;try{return list("registrations").some(r=>digits(r.phone)===ph)}catch(e){return false}}
+regSend=function(ph,why,force){ph=digits(ph);if(ph.length!==10)return false;if(!force&&!regAutoOn())return false;const w=callWho(ph);if(w.kind==="client"||w.kind==="enq")return false;const c=w.kind==="cand"?cand(w.id):null;
+  if(!force){if(regDone(ph,c))return false;const s=regSentAt(ph,c);if(s&&now()-s<30*DAY)return false}
+  why=why||"talk";waGo({ph:"91"+ph,text:regMsg(c,why)});const T=now();(S.regSent=S.regSent||{})[ph]=T;
+  try{if(c)patch("candidates",c.id,{regLinkAt:T,regLinkN:(c.regLinkN||(c.regLinkAt?1:0))+1});else{const e=list("callevents").filter(x=>digits(x.phone)===ph).sort((a,b)=>(b.at||0)-(a.at||0))[0];if(e)patch("callevents",e.id,{regAt:T})}
+    log(why==="remind"?"📝 Registration reminder sent on WhatsApp":"📝 Registration link sent on WhatsApp",c?{candidateId:c.id,kind:"reg"}:{kind:"reg"})}catch(e){}
+  S.waLog={ph,kind:w.kind||"cand",id:w.id||"",name:(c&&c.name)||ph,at:T};if(w.id)waBar();toast("WhatsApp opened with the registration link — press Send");return true};
+function regSkips(){try{const o=JSON.parse(lsget("myc_regskip")||"{}"),T=now();Object.keys(o).forEach(k=>{if(T-o[k]>30*DAY)delete o[k]});return o}catch(e){return{}}}
+/* who should get the link now: missed incoming, unanswered outgoing (last 3 days), and people who got it 2+ days ago but have not registered */
+function regQueue(){const T=now(),me=S.me,out=[],seen=new Set(),sk=regSkips();
+  const add=(ph,why,at)=>{ph=digits(ph);if(ph.length!==10||seen.has(ph))return;seen.add(ph);if(sk[ph])return;const w=callWho(ph);if(w.kind==="client"||w.kind==="enq")return;const c=w.kind==="cand"?cand(w.id):null;
+    if(c&&(c.archived||c.status==="Placed"||/blacklist|not interested/i.test(String(c.status||""))))return;if(regDone(ph,c))return;const s=regSentAt(ph,c);
+    if(why==="remind"){if((S.regSent||{})[ph])return}else{if(s&&T-s<30*DAY)return;if(c&&c.sr)return}
+    out.push({ph,why,at,w,c})};
+  if(regMissOn())list("callevents").filter(e=>(e.at||0)>=T-3*DAY&&(S.admin||!e.owner||e.owner===me)).sort((a,b)=>(b.at||0)-(a.at||0)).forEach(e=>{const ph=digits(e.phone);if(ph.length!==10||seen.has(ph))return;
+    if(e.dir==="missed")add(ph,"missed",e.at);else if(e.dir==="out"&&!e.open&&!(e.dur>0))add(ph,"noans",e.at);else seen.add(ph)});
+  list("candidates").forEach(c=>{const n=c.regLinkN||(c.regLinkAt?1:0);if(!c.regLinkAt||n>=3||c.sr||T-c.regLinkAt<2*DAY||T-c.regLinkAt>21*DAY)return;if(!S.admin&&(c.owner||c.enteredBy)!==me)return;seen.delete(digits(c.phone));add(c.phone,"remind",c.regLinkAt)});
+  return out}
+function regCard(){let Q;try{Q=regQueue()}catch(e){return""}if(!Q.length||!regAutoOn())return"";const lang=regLang(),WHY={missed:"📲 Called us, we missed it",noans:"📵 Did not pick up",remind:"⏳ Got the link, not registered yet"};
+  const lc=(k,l)=>`<button type="button" class="cchip ${lang===k?"on":""}" data-act="regLangSet" data-v="${k}">${l}</button>`;
+  return`<div class="card" style="overflow:hidden;margin-bottom:14px;border-left:4px solid #1a9c55"><div class="hd"><h3>📝 Send the registration link</h3><span class="small muted">${Q.length} waiting</span></div>
+   <div class="chips" style="padding:8px 14px 2px"><span class="small muted" style="align-self:center">Message in</span>${lc("en","English")}${lc("ta","தமிழ்")}${lc("hi","हिंदी")}</div>
+   <div class="bd" style="padding:0">${Q.slice(0,S.rqMore?50:6).map(x=>`<div class="row" style="padding:9px 14px">${av(x.w.name||"?",30)}<div class="grow" style="min-width:0"><div class="b" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.c?`<a href="#" data-act="cand" data-id="${esc(x.c.id)}">${esc(x.c.name||x.ph)}</a>`:esc(x.ph)}</div><div class="small muted">${WHY[x.why]} · ${ago(x.at)}</div></div><button class="btn sm pri" data-act="regQSend" data-ph="${x.ph}" data-why="${x.why}">💬 ${x.why==="remind"?"Remind":"Send link"}</button><button class="btn sm" title="Do not send" data-act="regQSkip" data-ph="${x.ph}">✕</button></div>`).join("")}
+   ${Q.length>6&&!S.rqMore?`<div style="padding:10px 14px"><button class="btn sm" data-act="rqMore">Show all ${Q.length}</button></div>`:""}</div></div>`}
+function regFunnel(){const T=now(),from=T-30*DAY;let sent=0,done=0;list("candidates").forEach(c=>{if((c.regLinkAt||0)>=from){sent++;if(c.sr&&c.sr.selfRegistered)done++}});
+  list("callevents").forEach(e=>{if((e.regAt||0)>=from)sent++});let web=0;try{web=list("registrations").filter(r=>(r.submittedAt||r.createdAt||0)>=from).length}catch(e){}
+  if(!sent&&!web)return"";const t=(n,l)=>`<div style="flex:1;min-width:110px"><div style="font-size:22px;font-weight:700">${n}</div><div class="small muted">${l}</div></div>`;
+  return`<div class="card" style="padding:14px 18px;margin-bottom:14px"><b>📝 Registration link · last 30 days</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">${t(sent,"links sent")}${t(done,"registered after the link")}${t(sent?Math.round(done/sent*100)+"%":"—","conversion")}${t(web,"website registrations")}</div></div>`}
+{const _md=recDay;recDay=function(){const h=_md.apply(this,arguments);let q="";try{q=regCard()}catch(e){}return q+h}}
+{const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);if(!S.admin||store.mode!=="sb")return h;let q="";try{q=regFunnel()+regCard()}catch(e){}return q+h}}
+{const _sb=VIEWS.setup.body;VIEWS.setup.body=function(){const h=_sb.apply(this,arguments);if(!S.admin||store.mode!=="sb")return h;const v=mainSet().regLink||"",mode=v==="myc"?"myc":"site",L=mainSet().regLang||"en",ch=(act,k,l,on)=>`<button type="button" class="cchip ${on?"on":""}" data-act="${act}" data-v="${k}">${l}</button>`;
+  return`<div class="card" style="padding:16px 18px;margin-bottom:12px;border-left:4px solid #1a9c55"><b style="font-size:15px">Admin · which registration link is sent</b>
+   <div class="chips" style="margin:8px 0">${ch("regLinkSet","site","sporemanpower.com",mode==="site")}${ch("regLinkSet","myc","Mycelium form",mode==="myc")}</div>
+   <div class="small muted" style="line-height:1.6">Now sending: <b>${esc(regLinkUrl())}</b></div>
+   <div class="small b" style="margin-top:12px">Default message language</div><div class="chips" style="margin:6px 0">${ch("regLangDef","en","English",L==="en")}${ch("regLangDef","ta","தமிழ்",L==="ta")}${ch("regLangDef","hi","हिंदी",L==="hi")}</div>
+   <div class="small b" style="margin-top:12px">Missed and unanswered calls</div><div class="chips" style="margin:6px 0">${ch("regMissSet","on","List them on My day",regMissOn())}${ch("regMissSet","off","Off",!regMissOn())}</div>
+   <div class="small muted" style="line-height:1.6">People who called and were missed, or did not pick up, appear under “Send the registration link” on My day. People who got the link but did not register come back after 2 days for a reminder (2 reminders at most).</div></div>`+h}}
+const V54_ACTS={
+  regQSend:el=>{regSend(el.dataset.ph,el.dataset.why,true);scheduleRender()},
+  regQSkip:el=>{const o=regSkips();o[el.dataset.ph]=now();lsset("myc_regskip",JSON.stringify(o));scheduleRender()},
+  rqMore:()=>{S.rqMore=true;scheduleRender()},
+  regLangSet:el=>{lsset("myc_reglang",el.dataset.v);scheduleRender()},
+  regLangDef:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{regLang:el.dataset.v}));try{localStorage.removeItem("myc_reglang")}catch(e){}scheduleRender()},
+  regLinkSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{regLink:el.dataset.v==="myc"?"myc":""}));toast("Registration link: "+regLinkUrl());scheduleRender()},
+  regMissSet:el=>{if(!S.admin)return;put("settings","main",Object.assign({},mainSet(),{regMiss:el.dataset.v==="on"}));scheduleRender()}
+};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -6472,7 +6546,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
