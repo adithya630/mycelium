@@ -6,21 +6,21 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 | Path | What |
 |---|---|
 | `app/` | The whole web app (static). Deployed as-is to Cloudflare Worker **fancy-wood-0fa0** → https://fancy-wood-0fa0.adithya-42a.workers.dev |
-| `app/index.html` | Single-file SPA (~6,300 lines, one big IIFE script). Everything lives here. |
+| `app/index.html` | Single-file SPA (~7,500 lines, one big IIFE script). Everything lives here. |
 | `app/register.html` | The "Spore form" (candidate intake). Public self-registration AND, with `?rec=1`, the recruiter form inside Mycelium (iframe `#sporeFrame`, route `#sporeform`). |
 | `app/upload.html` | Candidate upload page (photo/Aadhaar/resume) via token link → Supabase RPCs `upl_check`/`upl_done`, storage bucket `drive`, folder `upl/<token>/`. |
 | `app/privacy.html` | Privacy policy for the Chrome Web Store listing. |
-| `app/sw.js` | Service worker. **Bump `VERSION` on every release** (currently `mycelium-v51`). |
+| `app/sw.js` | Service worker. **Bump `VERSION` on every release** (currently `mycelium-v72`). |
 | `app/vendor/plivo.js` | Plivo browser SDK (patched: ring/ringback/connect tones point to `/vendor/soft-*.mp3` — nature sounds). Loaded as `vendor/plivo.js?v=soft4`; bump the query when changing it (cached 7 days via `_headers`). |
 | `app/config.js` | Supabase URL + anon key + `lineUrl`. Must stay. For local tests use an empty copy. |
 | `app/addon/mycelium-call-button.zip` | Chrome add-on served to recruiters from the Set up page. Rebuild from `addon-src/` when the add-on changes (zip must contain a top folder `Mycelium-Call-Button/`). |
-| `addon-src/Mycelium-Call-Button/` | Chrome add-on source, v1.8.1 (MV3): `page.js` on all sites (📞 call + ➕ Form buttons next to Indian mobiles, card capture), `mycelium.js` on the Mycelium tab (dials, parses the card → `myc-call-capture` / `myc-capture-add` postMessages), `background.js`. Web Store listing text was prepared; publish as Unlisted (owner must pay US$5 and upload). |
+| `addon-src/Mycelium-Call-Button/` | Chrome add-on source, v1.9.2 (MV3): `page.js` on all sites (📞 call button only next to Indian mobiles — the ➕ Form button was removed at the owner's request; whole-card capture), keep `ADDON_NEED` in index.html equal to the manifest version, `mycelium.js` on the Mycelium tab (dials, parses the card → `myc-call-capture` / `myc-capture-add` postMessages), `background.js`. Web Store listing text was prepared; publish as Unlisted (owner must pay US$5 and upload). |
 | `worker/spore-cloud-line-worker.js` | Voice server for the Spore line (Cloudflare Worker **spore-cloud-line**, Plivo). This newer version (recording notice + AI endpoints) is **not yet deployed**; the live one is older. |
 | `supabase/` | SQL run so far in the Supabase SQL editor (project `fkcvjwmpkotoxhhmxyjh`). Files 5–9 (requirements, enquiries, callevents, drive, etc.) were lost — dump the live schema from Supabase before changing the DB. |
 
 ## Infrastructure
 - Supabase project `fkcvjwmpkotoxhhmxyjh` (RLS, `has_perm`, `role_perms`, vault table + `vault_split()` trigger hiding client contacts/fees from recruiters, `submit_registration`, `submit_call`, upload-link RPCs, backups tables).
-- Cloudflare account `42a52b0ee347a1e10e9753f5e6ab3a0b`. Deploy = upload the `app` folder on the fancy-wood-0fa0 "Upload" page, then Deploy; users press Ctrl+Shift+R. (Wrangler is fine too if the owner sets it up.)
+- Cloudflare account `42a52b0ee347a1e10e9753f5e6ab3a0b`. **Deploy (from Dec 2026): push to `main` on GitHub → Cloudflare Workers Builds deploys `wrangler.jsonc` (static assets from `app/`) to fancy-wood-0fa0.** Push to main only after the owner says the update is approved. Fallback: upload the `app` folder on the fancy-wood-0fa0 page. Clients pick up a release by themselves (service-worker banner); Ctrl+Shift+R is optional.
 - Plivo number **+91 80 6553 9005** ("Spore line"), WebRTC in the browser.
 - Company mobile **9176098777**: WhatsApp Business (linked to recruiter laptops via WhatsApp Business desktop) and, when admin chooses it, outgoing calls via Windows Phone Link (setting `settings.main.recDial = "phonelink"`). The Mycelium Android app (WebView wrapper with `window.APP` bridge) logs that phone's calls and attaches the phone recorder's recordings.
 - Public website sporemanpower.com is a **Wix headless** static site (site id `cfa284cd-6a83-4256-bba7-5b2b7b785dd8`). Its `register.html` saves to Wix collection `CandidateRegistrations` **and**, since 8 Dec 2026, to Mycelium: `register.html` loads `/assets/reg2-myc.js` (copy in `website-bridge/`), which wraps the page's global `buildItem()` and posts the mapped record to `submit_registration`. The website's source project is not in this repo: if the site is redeployed from its source, re-add the `<script src="/assets/reg2-myc.js?v=1">` tag after `reg2-b.js` and the file itself.
@@ -42,10 +42,13 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 - v48: Today's calls list (`tdList`), Shortlist for client (PDF/WhatsApp, no phone numbers), call reviews on Calls page, scorecard columns, weekly automatic backup download.
 - v49/50: recruiter workspace — short menu, "My day" home (call target `callTarget`, call-now list, live requirements, profiles to complete).
 
+- v54–v70 (8 Dec 2026): registration link on WhatsApp after calls + queues (v54); shortlist AI/recruiter (v56); documents + AI resume (v57); after-call journey stages `CSTAGE` (v58); exact portal copy + busy-form banner (v59); mark for client (v60); incoming checklist + live listening (v61); match strip in call bar (v62); junk-role guard (v63); call pop-up drag/minimise/Document-PiP pop-out/form buttons (v64); `#modal`/`#drawer` stack above `#lnDispo` via `body.ldOn` (v65); timed follow-ups, suggested reminders (`FU_CAND`/`FU_CLIENT`), Getting-interested board (v66); Recruiter activity page `#team` (v67); owner-only logins with username+password via RPCs in `supabase/13-team-logins.sql` (v68); phone app split CRM/ATS (v69); phones never use the Spore line + recruiter number masking in inputs/iframes, no client calls (v70).
+
 ## Open items
 1. Fine-tune portal card parsing (`parseCard` in `addon-src/.../mycelium.js`) on real WorkIndia / Job Hai / Apna / Naukri pages.
 2. ~~Connect sporemanpower.com/register.html to Mycelium~~ — done 8 Dec 2026 (see above).
-3. Publish the add-on on the Chrome Web Store (unlisted), then replace the Load-unpacked steps on the Set up page with an "Add to Chrome" link.
+3. Publish the add-on on the Chrome Web Store (unlisted) so it auto-updates, then replace the Load-unpacked steps (add-on window `addonOpen`) with the "Add to Chrome" link. Also move portal parsing rules into Mycelium so the add-on rarely needs a new version.
+8. Upgrade plan agreed 8 Dec 2026 (project doc `Mycelium-upgrade-plan-Dec-2026.md`): Stage 2 tasks & projects, Stage 3 workforce (Hyphae data, attendance, targets, daily report), Stage 4 whole-app redesign. Recruiter privacy is still UI-level: full fix = voice server dials by candidate id + DB strips phones for recruiters.
 4. Deploy `worker/spore-cloud-line-worker.js` (recording notice, AI endpoints) + speech-to-text key (Soniox/Sarvam) for AI call notes.
 5. Official WhatsApp Business API for fully automatic messages (Meta verification, paid).
 6. Android app rebuild (original source/keystore lost; possible keystore in the owner's "signing-key-KEEP-SAFE" folder).

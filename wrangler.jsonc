@@ -1,0 +1,8 @@
+// Cloudflare Workers Builds: every push to main deploys the static app in ./app to the fancy-wood-0fa0 Worker.
+{
+  "name": "fancy-wood-0fa0",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "keep_vars": true,
+  "assets": { "directory": "./app" }
+}
