@@ -23,7 +23,7 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 - Cloudflare account `42a52b0ee347a1e10e9753f5e6ab3a0b`. Deploy = upload the `app` folder on the fancy-wood-0fa0 "Upload" page, then Deploy; users press Ctrl+Shift+R. (Wrangler is fine too if the owner sets it up.)
 - Plivo number **+91 80 6553 9005** ("Spore line"), WebRTC in the browser.
 - Company mobile **9176098777**: WhatsApp Business (linked to recruiter laptops via WhatsApp Business desktop) and, when admin chooses it, outgoing calls via Windows Phone Link (setting `settings.main.recDial = "phonelink"`). The Mycelium Android app (WebView wrapper with `window.APP` bridge) logs that phone's calls and attaches the phone recorder's recordings.
-- Public website sporemanpower.com is a **Wix headless** site; its `register.html` saves to Wix collection `CandidateRegistrations` and is **not** connected to Mycelium yet (owner was asked to approve connecting it to `submit_registration`).
+- Public website sporemanpower.com is a **Wix headless** static site (site id `cfa284cd-6a83-4256-bba7-5b2b7b785dd8`). Its `register.html` saves to Wix collection `CandidateRegistrations` **and**, since 8 Dec 2026, to Mycelium: `register.html` loads `/assets/reg2-myc.js` (copy in `website-bridge/`), which wraps the page's global `buildItem()` and posts the mapped record to `submit_registration`. The website's source project is not in this repo: if the site is redeployed from its source, re-add the `<script src="/assets/reg2-myc.js?v=1">` tag after `reg2-b.js` and the file itself.
 
 ## How index.html is built (read before editing)
 - Features are added as **numbered blocks** appended just before the line `if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT(`.
@@ -44,7 +44,7 @@ Owner: Adithya (founder, Spore Manpower, Chennai). Non-technical: give one simpl
 
 ## Open items
 1. Fine-tune portal card parsing (`parseCard` in `addon-src/.../mycelium.js`) on real WorkIndia / Job Hai / Apna / Naukri pages.
-2. Connect sporemanpower.com/register.html to Mycelium (`submit_registration`) — needs owner's go (live website).
+2. ~~Connect sporemanpower.com/register.html to Mycelium~~ — done 8 Dec 2026 (see above).
 3. Publish the add-on on the Chrome Web Store (unlisted), then replace the Load-unpacked steps on the Set up page with an "Add to Chrome" link.
 4. Deploy `worker/spore-cloud-line-worker.js` (recording notice, AI endpoints) + speech-to-text key (Soniox/Sarvam) for AI call notes.
 5. Official WhatsApp Business API for fully automatic messages (Meta verification, paid).
