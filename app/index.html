@@ -5461,7 +5461,7 @@ function capSave(ph,f,src){ph=digits(ph);if(ph.length!==10||!can("cand.edit"))re
   if(!clean.name)return null;
   const id=uid("c"),c=Object.assign({status:"Active",owner:S.me,enteredBy:S.me,createdAt:now(),updatedAt:now(),lastContactAt:now(),phone:ph,source:source||"Job portal",vertical:clean.role?(roleVertical(clean.role)||""):""},clean);
   put("candidates",id,c);log(`Saved automatically from ${source||"the job portal"} during a call`,{candidateId:id,kind:"call"});return{id,mode:"added",c}}
-function capCard(){let el=$("#capCard");const K=S.capCard;if(!K){if(el)el.remove();return}
+function capBox(){let el=$("#capCard");const K=S.capCard;if(!K){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="capCard";document.body.appendChild(el)}
   const c=K.id?cand(K.id):null,f=c||K.fields||{};const got=CAP_KEYS.map(([k,l])=>[l,capFmt(k,f[k])]).filter(x=>x[1]);
   const head=K.id?(K.mode==="added"?`✓ Saved from ${esc(K.source||"the job portal")}`:`✓ Already in Mycelium${K.source?" · updated from "+esc(K.source):""}`):K.fields?"Couldn't save — no name on the card":"Calling "+esc(K.phone);
@@ -5472,8 +5472,8 @@ function capCard(){let el=$("#capCard");const K=S.capCard;if(!K){if(el)el.remove
 /* the call no longer jumps to the full form — the card shows instead */
 lnCapture=function(ph){if(!ph)return;ph=digits(ph);const w=callWho(ph);if(w.kind==="client"||w.kind==="enq")return;
   const ex=S.capExtra&&S.capExtra.phone===ph&&now()-S.capExtra.at<20000?S.capExtra:null;S.capCard={phone:ph,at:now(),id:w.kind==="cand"?w.id:"",mode:w.kind==="cand"?"existing":""};
-  if(ex)capGot(ph,ex.fields,ex.source);else capCard()};
-function capGot(ph,fields,source){const r=capSave(ph,fields,source);S.capCard=Object.assign({},S.capCard&&S.capCard.phone===ph?S.capCard:{phone:ph,at:now()},{fields,source,id:r?r.id:(S.capCard&&S.capCard.phone===ph?S.capCard.id:""),mode:r?r.mode:(S.capCard&&S.capCard.mode)||""});capCard()}
+  if(ex)capGot(ph,ex.fields,ex.source);else capBox()};
+function capGot(ph,fields,source){const r=capSave(ph,fields,source);S.capCard=Object.assign({},S.capCard&&S.capCard.phone===ph?S.capCard:{phone:ph,at:now()},{fields,source,id:r?r.id:(S.capCard&&S.capCard.phone===ph?S.capCard.id:""),mode:r?r.mode:(S.capCard&&S.capCard.mode)||""});capBox()}
 window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window||!e.data||e.data.type!=="myc-call-capture")return;const ph=digits(e.data.phone);if(ph.length!==10)return;
   const onCall=(LN.call&&digits(LN.call.phone)===ph)||(PL.call&&PL.call.phone===ph)||(S.capCard&&S.capCard.phone===ph&&now()-S.capCard.at<120000);
   if(onCall)setTimeout(()=>capGot(ph,e.data.fields||{},String(e.data.source||"")),50)});
@@ -5499,7 +5499,7 @@ function regSend(ph){ph=digits(ph);if(ph.length!==10||!regAutoOn())return;const 
 {const _sb=VIEWS.setup.body;VIEWS.setup.body=function(){const h=_sb.apply(this,arguments);if(!S.admin||store.mode!=="sb")return h;const on=regAutoOn();
   return`<div class="card" style="padding:16px 18px;margin-bottom:12px;border-left:4px solid #1a9c55"><b style="font-size:15px">Admin · registration link after each call</b><div class="chips" style="margin:8px 0"><button type="button" class="cchip ${on?"on":""}" data-act="regAutoSet" data-v="on">On</button><button type="button" class="cchip ${on?"":"on"}" data-act="regAutoSet" data-v="off">Off</button></div><div class="small muted" style="line-height:1.6">After every connected call (once the after-call note is saved), WhatsApp opens on the candidate's chat with the Spore Manpower registration link (${esc(regLinkUrl())}) typed in — the recruiter presses Send. Not sent again to the same person within 30 days, nor to people who already registered.</div></div>`+h}}
 const V38E_ACTS={
-  capX:()=>{S.capCard=null;capCard()},
+  capX:()=>{S.capCard=null;capBox()},
   capOpen:()=>{const K=S.capCard;if(K&&K.id)openDrawer("cand",K.id)},
   capFull:()=>{const K=S.capCard;if(!K)return;const c=K.id?cand(K.id):null,f=Object.assign({},K.fields||{});if(c)CAP_KEYS.forEach(([k])=>{if((f[k]==null||f[k]==="")&&c[k]!=null&&c[k]!=="")f[k]=c[k]});
     S.capFill={phone:K.phone,fields:f,source:K.source||"",at:now()};if(S.route!=="sporeform")location.hash="#sporeform";setTimeout(()=>lcSend(0),S.route==="sporeform"?0:350)},
@@ -5580,7 +5580,7 @@ function mdStats(){const from=new Date(today()+"T00:00").getTime(),me=S.me;let o
   return{out,talk,mins:Math.round(secs/60),cands,regs,due:due.length,over,target:Number(mainSet().callTarget)||60}}
 function mdLiveReqs(){return list("requirements").filter(r=>!r.archived&&!["Filled","Lost"].includes(r.status)).sort((a,b)=>({Critical:0,Urgent:1,Normal:2}[a.urgency]??2)-({Critical:0,Urgent:1,Normal:2}[b.urgency]??2)||(b.receivedAt||0)-(a.receivedAt||0))}
 function mdIncomplete(){const me=S.me,T=now();return list("candidates").filter(c=>(c.enteredBy||c.owner)===me&&(c.createdAt||0)>T-7*DAY&&!c.archived).map(c=>({c,miss:[["location","area"],["role","role"],["expYears","experience"],["expectedSalary","expected salary"],["age","age"]].filter(([k])=>c[k]==null||c[k]==="").map(x=>x[1])})).filter(x=>x.miss.length>=2).slice(0,8)}
-function myDay(){const s=mdStats(),pct=Math.min(100,Math.round(s.out/s.target*100)),L=tdList(),R=mdLiveReqs(),I=mdIncomplete();
+function recDay(){const s=mdStats(),pct=Math.min(100,Math.round(s.out/s.target*100)),L=tdList(),R=mdLiveReqs(),I=mdIncomplete();
   const tile=(n,l,sub,warn)=>`<div class="card" style="padding:14px 16px;flex:1;min-width:130px"><div style="font-size:26px;font-weight:700;${warn?"color:var(--red)":""}">${n}</div><div class="small b">${l}</div>${sub?`<div class="small muted">${sub}</div>`:""}</div>`;
   return`<div class="card" style="margin-bottom:12px;padding:14px 18px;border-left:4px solid #1a9c55;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="font-size:24px">🌿</div><div style="flex:1;min-width:220px"><div class="small muted">Today's thought</div><div style="font-size:15px">${esc(motToday())}</div></div><button class="btn sm" data-act="motTalk">${S.motTalk?"■ Stop":"▶ 2-min focus talk"}</button><button class="btn sm" data-act="motToggle">${motOn()?"🔊":"🔇"}</button></div>
   <div class="card" style="padding:14px 18px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Today's calls: ${s.out} of ${s.target}</b><span class="small muted">${pct}%</span></div><div style="height:10px;background:var(--soft,#eef1f6);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#1b2a4a,#1a9c55)"></div></div></div>
@@ -5592,7 +5592,7 @@ function myDay(){const s=mdStats(),pct=Math.min(100,Math.round(s.out/s.target*10
     ${I.length?`<div class="card" style="overflow:hidden"><div class="hd"><h3>📝 Complete these profiles</h3><span class="small muted">added this week</span></div><div class="bd" style="padding:0">${I.map(x=>`<div class="row" style="padding:9px 14px"><div class="grow" style="min-width:0"><a href="#" class="b" data-act="cand" data-id="${esc(x.c.id)}">${esc(x.c.name||"")}</a><div class="small muted">Missing: ${x.miss.join(", ")}</div></div><button class="btn sm" data-act="mdFull" data-id="${esc(x.c.id)}">Take full details</button></div>`).join("")}</div></div>`:""}
    </div></div>`}
 {const D0=VIEWS.dashboard,_b=D0.body,_a=D0.actions,_s=D0.sub;
- D0.body=function(){return isRec()?myDay():_b.apply(this,arguments)};
+ D0.body=function(){return isRec()?recDay():_b.apply(this,arguments)};
  D0.actions=function(){return isRec()?`<button class="btn" data-act="newCand">+ Candidate</button><a class="btn pri" href="#sporeform">📝 Spore form</a>`:(_a?_a.apply(this,arguments):"")};
  D0.sub=function(){return isRec()?"Your day at a glance — call, note, follow up":_s.apply(this,arguments)}}
 /* recruiter menu labels: Dashboard → My day */
@@ -5656,7 +5656,7 @@ const mCol=s=>{let h=0;for(const ch of String(s||"?"))h=(h*31+ch.charCodeAt(0))>
 const mAv=(n,sz)=>`<div class="mav" style="width:${sz||52}px;height:${sz||52}px;background:${mCol(n)};font-size:${Math.round((sz||52)*.46)}px">${esc(String(n||"?").trim().charAt(0).toUpperCase()||"?")}</div>`;
 function mIdx(){if(S._mIdx&&now()-S._mIdx.at<3000)return S._mIdx;const last={},calls={};list("callevents").forEach(e=>{const p=digits(e.phone);if(!p)return;calls[p]=(calls[p]||0)+1;if(!last[p]||(e.at||0)>(last[p].at||0))last[p]=e});
   const fu={};list("tasks").filter(t=>!t.done&&t.candidateId&&t.due).forEach(t=>{const x=fu[t.candidateId];if(!x||t.due<x.due)fu[t.candidateId]=t});return S._mIdx={at:now(),last,calls,fu}}
-function mScore(c,I){let s=0;["name","phone","role","location","expYears","expectedSalary","age","qualification"].forEach(k=>{if(c[k]!=null&&c[k]!=="")s+=.6});
+function leadScore(c,I){let s=0;["name","phone","role","location","expYears","expectedSalary","age","qualification"].forEach(k=>{if(c[k]!=null&&c[k]!=="")s+=.6});
   const l=I.last[digits(c.phone)],o=l&&l.outcome||"";if(/interest|details taken|come for interview/i.test(o))s+=3;else if(/call back/i.test(o))s+=1.5;else if(/not interested|not suitable|wrong/i.test(o))s-=2;else if(/no answer|not reach|switched|busy/i.test(o))s-=.5;
   if((c.lastContactAt||0)>now()-7*DAY)s+=1;if(c.sr&&c.sr.selfRegistered)s+=1;if(c.status==="Placed")s+=2;return Math.max(0,Math.min(10,Math.round(s*10)/10))}
 const mPot=s=>s>=6?["HIGH","#3bb878"]:s>=3.5?["MEDIUM","#2f8fdd"]:["LOW","#f6c344"];
@@ -5683,7 +5683,7 @@ function mNotes(){const T=now(),t0=today(),me=S.me,mine=x=>S.admin||!x||x===me,o
 function mBodyLeads(){const L=mLeads(),I=mIdx(),lists=M_LISTS(),cur=lists.find(x=>x[0]===(S.mList||"all"))||lists[0],n=S.mN||40;
   return`<div class="mlist" data-act="mLists"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span class="grow">${esc(cur[1])}</span><span class="mcnt">👥 ${L.length}</span><span class="mcar">▾</span></div>
   ${S.mSearch?`<div class="msearch"><input id="mq" placeholder="Search name, phone, role, area" value="${esc(S.mq||"")}" autofocus></div>`:""}
-  <div class="mcards">${L.length?L.slice(0,n).map(c=>{const s=mScore(c,I),[pl,pc]=mPot(s);return`<div class="mcard" data-act="cand" data-id="${esc(c.id)}">${mAv(c.name)}<div class="mmid"><div class="mname">${esc(c.name||"")}</div><div class="msub">${esc([c.role,c.location].filter(Boolean).join(" · "))}</div><div data-id="${esc(c.id)}">${mFu(I.fu[c.id])}</div></div>
+  <div class="mcards">${L.length?L.slice(0,n).map(c=>{const s=leadScore(c,I),[pl,pc]=mPot(s);return`<div class="mcard" data-act="cand" data-id="${esc(c.id)}">${mAv(c.name)}<div class="mmid"><div class="mname">${esc(c.name||"")}</div><div class="msub">${esc([c.role,c.location].filter(Boolean).join(" · "))}</div><div data-id="${esc(c.id)}">${mFu(I.fu[c.id])}</div></div>
    <div class="mright"><div class="mst">${esc(mStatus(c,I))}</div><div class="mpot"><span>${pl}</span><i style="background:${pc}"></i><b>${s.toFixed(1)}</b></div><div class="mown"><a class="mcall" href="tel:+91${digits(c.phone)}" aria-label="Call">📞</a> ${esc(String(c.owner||c.enteredBy||"").split(" ")[0])}</div></div></div>`}).join("")+(L.length>n?`<button class="btn" style="margin:8px auto;display:block" data-act="mMore">Show more (${L.length-n})</button>`:""):`<div class="mempty"><div style="font-size:56px">🗂️</div><b>No leads in this list</b><p>Pick another list or add someone with the + button.</p></div>`}</div>
   ${mFab([["📝","Spore form (full details)","href=\"#sporeform\""],["⚡","Quick add","data-act=\"quickCand\""],...(S.ai?[["📄","From resume (AI)","data-act=\"aiUpload\""]]:[]),...(S.admin?[["📥","Import contacts","data-act=\"import\""],["🧩","Job portals","href=\"#portals\""]]:[])])}`}
 function mFab(items){return S.mFab?`<div class="mfabbg" data-act="mFab"></div><div class="mfabs">${items.map(([i,l,a])=>`<a class="mfi" ${a}><span class="mfl">${l}</span><span class="mfb">${i}</span></a>`).join("")}</div><button class="mfab on" data-act="mFab">✕</button>`:`<button class="mfab" data-act="mFab">+</button>`}
@@ -5748,6 +5748,32 @@ const V52_ACTS={
   mSetFu:el=>{const id=el.closest("[data-id]")&&el.closest("[data-id]").dataset.id;const c=cand(id);if(!c)return;openForm("Follow-up for "+c.name,[{k:"due",l:"Date",t:"date"},{k:"title",l:"What to do",ph:"Call back about the job"}],{due:new Date(Date.now()+DAY).toISOString().slice(0,10),title:"Call back"},v=>{if(!v.due)return;put("tasks",uid("t"),{title:v.title||"Call back",due:v.due,candidateId:c.id,owner:S.me,done:false,createdAt:now()});S._mIdx=null;toast("Follow-up set")})},
   mDay:el=>{S.mDay=el.dataset.v;scheduleRender()},
   mWeek:el=>{const d=new Date((S.mDay||today())+"T00:00");d.setDate(d.getDate()+Number(el.dataset.v));S.mDay=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");scheduleRender()}
+};
+/* ===== v53 · "Chrome add-on" option in the menu for everyone (Set up page is hidden from recruiters) ===== */
+const ADDON_NEED="1.8";
+const addonVer=()=>document.documentElement.dataset.mycAddon||"";
+function addonIcon(){return'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v3a2 2 0 1 0 4 0V3h2a2 2 0 0 1 2 2v4h-3a2 2 0 1 0 0 4h3v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>'}
+{const _rc=renderChrome;renderChrome=function(){const r=_rc.apply(this,arguments);try{const nav=$("#nav");if(nav&&!nav.querySelector(".addonLink")&&!mPhone()){const v=addonVer(),ok=v>=ADDON_NEED;
+  nav.insertAdjacentHTML("beforeend",`<a href="#" class="addonLink" data-act="addonOpen">${addonIcon()}Chrome add-on${ok?"":`<span class="cnt" style="background:#e0a100;color:#1b2a4a">${v?"Update":"Install"}</span>`}</a>`)}}catch(e){}return r}}
+/* reminder on My day when the add-on is missing or old (laptops only) */
+{const _md=recDay;recDay=function(){const h=_md.apply(this,arguments);const v=addonVer();if(mPhone()||v>=ADDON_NEED)return h;
+  return`<div class="card" style="padding:12px 16px;margin-bottom:12px;border-left:4px solid #e0a100;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:22px">🧩</div><div style="flex:1;min-width:200px"><b>${v?"Update the Mycelium add-on (you have "+esc(v)+")":"Add the Mycelium add-on to Chrome"}</b><div class="small muted">Puts 📞 and ➕ Form buttons on WorkIndia, Job Hai and other portals.</div></div><button class="btn pri" data-act="addonOpen">${v?"Update":"Install"} add-on</button></div>`+h}}
+const V53_ACTS={
+  addonOpen:()=>{const v=addonVer(),ok=v>=ADDON_NEED;
+    openModal(`<div class="mh"><h3>🧩 Mycelium Chrome add-on</h3><button class="x" data-act="closeModal">×</button></div><div class="mb" style="line-height:1.7">
+     <div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid ${ok?"#1a9c55":"#e0a100"}">${ok?`✓ Installed on this laptop — version <b>${esc(v)}</b>.`:v?`This laptop has an old version (<b>${esc(v)}</b>). Install the new one below, then remove the old one.`:"Not installed on this laptop yet."}</div>
+     <div class="small muted" style="margin-bottom:8px">It puts <b>📞 Call</b> and <b>➕ Form</b> buttons next to phone numbers on WorkIndia, Job Hai, Apna, Naukri and other portals.</div>
+     <ol style="padding-left:20px;margin:0">
+      <li><a class="btn sm pri" href="addon/mycelium-call-button.zip" download>⬇ Download the add-on</a></li>
+      <li>Open your <b>Downloads</b> folder → right-click <b>mycelium-call-button.zip</b> → <b>Extract All</b> → <b>Extract</b>.</li>
+      <li>In Chrome's address bar type <b>chrome://extensions</b> and press Enter. <button class="btn sm" data-act="addonCopy">Copy</button></li>
+      <li>Switch on <b>Developer mode</b> (top right).</li>
+      <li>Click <b>Load unpacked</b> → choose the extracted <b>Mycelium-Call-Button</b> folder → <b>Select Folder</b>.</li>
+      ${v&&!ok?`<li>Click <b>Remove</b> on the old Mycelium Call Button (${esc(v)}).</li>`:""}
+      <li>Come back here and press <b>F5</b>. Refresh any job-portal tabs too.</li></ol></div>
+     <div class="mf"><button class="btn" data-act="closeModal">Close</button><button class="btn pri" data-act="addonCheck">Check again</button></div>`)},
+  addonCopy:()=>copyText("chrome://extensions","Address"),
+  addonCheck:()=>{closeModal();const v=addonVer();toast(v>=ADDON_NEED?"✓ Add-on "+v+" is working":v?"Old add-on "+v+" — install the new one":"Add-on not found — follow the steps, then press F5");S.shellKey="";render()}
 };
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
@@ -6446,7 +6472,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
