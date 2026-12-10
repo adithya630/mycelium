@@ -7184,6 +7184,116 @@ const V76_ACTS={
     openModal(`<div class="mh"><h3>🤖 AI call · ${esc(v.full_name||r.name||"")}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><div class="small muted">${esc(AIR_OUT[r.outcome]||r.outcome||"")} · ${res.duration?Math.round(res.duration)+" s":""} · ${esc(fmtDate(Date.parse(r.updated_at)))}</div>
       <div style="margin:10px 0">${kv||"<span class=small>Nothing collected.</span>"}</div><div class="b" style="margin-top:10px">Transcript (English)</div><div class="small" style="max-height:300px;overflow:auto">${tr||"—"}</div></div><div class="mf"><button class="btn" data-act="closeModal">Close</button></div>`)}};
 setInterval(()=>{if(S.admin&&store.mode==="sb"&&airOnApp()&&document.visibilityState==="visible")airLoad()},60000);
+/* ===== v77 · ⚡ Quick requirement: one short sheet to note a client's need right after the call (home care / restaurant / labour),
+   tap-chips for roles × count, type-specific options, salary/area/joining, quick note with 🎤 and "fill from note", smart follow-up with time. ===== */
+const QR_T={
+  home:{i:"🏠",l:"Home care",roles:["Baby care / Nanny","Cook","Housemaid","Cook + Maid","Elderly care","Patient care","Driver","Japa / New-born care"],
+    opts:["Stay-in","Day job","Part-time","24 hrs","9 am – 6 pm","8 am – 8 pm","Female only","Male only","Tamil speaking","Hindi speaking","Veg cooking","Non-veg cooking"],sal:[12000,15000,18000,20000,25000,30000]},
+  rest:{i:"🍽",l:"Restaurant / Hotel",roles:["South Indian chef","North Indian chef","Kal master","Parotta master","Tandoor","Chinese cook","Captain","Waiter / Steward","Dish washer","Housekeeping","Kitchen helper","Parcel staff","Cashier"],
+    opts:["Food & stay","Food only","Veg only","Day shift","Night shift","Split shift","Experienced only","Freshers OK","Multiple branches","New opening"],sal:[12000,15000,18000,22000,25000,30000]},
+  lab:{i:"🏗",l:"Labour / Other",roles:["Helper","Loader / Unloader","Packer","Housekeeping","Security","Driver","Electrician","Plumber","Welder","Factory worker","Office boy","Supervisor"],
+    opts:["Food & stay","Day shift","Night shift","Rotational","8 hrs","12 hrs","ESI / PF","Weekly pay","Freshers OK","Experienced only"],sal:[12000,14000,16000,18000,20000,25000]}};
+const QR_JOIN=["Immediate","This week","15 days","1 month","Just enquiring"];
+const QR_WHAT=["Send profiles","Call back","Meeting / visit","Send quote","Fix interview"];
+const QR_WHEN=[["1h","In 1 hr"],["6pm","Today 6 pm"],["t11","Tomorrow 11 am"],["2d","In 2 days"],["mon","Next Monday"],["cus","Pick…"]];
+const QR_ALIAS=[[/\bhk\b|house\s?keep/i,"Housekeeping"],[/dish/i,"Dish washer"],[/kal\b|kal master/i,"Kal master"],[/parotta|porotta/i,"Parotta master"],[/tandoor/i,"Tandoor"],[/chinese/i,"Chinese cook"],[/north indian/i,"North Indian chef"],[/south indian (chef|cook|master)|south indian master/i,"South Indian chef"],[/captain/i,"Captain"],[/waiter|steward/i,"Waiter / Steward"],[/parcel/i,"Parcel staff"],[/cashier/i,"Cashier"],[/kitchen helper|helper food/i,"Kitchen helper"],
+  [/baby|nanny|kid/i,"Baby care / Nanny"],[/new.?born|japa/i,"Japa / New-born care"],[/elder|old age|aged/i,"Elderly care"],[/patient|bedridden/i,"Patient care"],[/cook cum maid|cook \+ maid|cook and maid/i,"Cook + Maid"],[/\bmaid\b|house ?maid/i,"Housemaid"],[/\bcook\b/i,"Cook"],[/butler/i,"Butler"],[/driver/i,"Driver"],[/security|watchman/i,"Security"],[/loader|loading/i,"Loader / Unloader"],[/packer|packing/i,"Packer"],[/electrician/i,"Electrician"],[/plumber/i,"Plumber"],[/welder/i,"Welder"],[/office boy/i,"Office boy"],[/supervisor/i,"Supervisor"],[/\bhelpers?\b/i,"Helper"]];
+let QR=null;
+function qrNew(pre){pre=pre||{};QR={type:pre.type||lsget("myc_qr_type")||"home",roles:{},opts:[],sal:"",area:"",join:"",name:pre.name||"",biz:pre.biz||"",phone:pre.phone||"",note:"",what:"",when:"",cus:"",fuAuto:true,other:"",sr:null};qrSuggest()}
+function qrDue(k){const d=new Date(),x=new Date(d);if(k==="1h")return new Date(d.getTime()+3600e3);if(k==="6pm"){x.setHours(18,0,0,0);return x<d?new Date(d.getTime()+3600e3):x}
+  if(k==="t11"){x.setDate(x.getDate()+1);x.setHours(11,0,0,0);return x}if(k==="2d"){x.setDate(x.getDate()+2);x.setHours(11,0,0,0);return x}
+  if(k==="mon"){x.setDate(x.getDate()+((8-x.getDay())%7||7));x.setHours(10,30,0,0);return x}if(k==="cus"&&QR.cus){const y=new Date(QR.cus);return isNaN(y)?null:y}return null}
+function qrSuggest(){if(!QR.fuAuto)return;const n=QR.note.toLowerCase();
+  if(/meet|visit|come to office|discuss/.test(n)){QR.what="Meeting / visit";QR.when="t11"}
+  else if(QR.join==="Just enquiring"||/will (call|contact)|get back|let us know|bangalore|out of station/.test(n)){QR.what="Call back";QR.when="2d"}
+  else if(QR.join==="Immediate"||/immediate|urgent|asap/.test(n)){QR.what="Send profiles";QR.when=new Date().getHours()<16?"6pm":"t11"}
+  else{QR.what="Send profiles";QR.when="t11"}}
+function qrFill(){const t=QR.note;if(!t.trim()){toast("Type or speak a note first");return}
+  const ph=(t.replace(/[\s-]/g,"").match(/(?:\+?91|0)?([6-9]\d{9})/)||[])[1];if(ph&&!QR.phone)QR.phone=ph;
+  const low=t.toLowerCase();let type="";if(/baby|nanny|maid|elder|patient|house\s?hold|stay.?in|japa|cook cum/.test(low))type="home";if(/hotel|restaurant|chef|kal|parotta|captain|waiter|dish|seat|branch|bhavan|mess|cafe/.test(low))type="rest";if(!type&&/factory|warehouse|loader|labou?r|helper|security|packer|site|godown/.test(low))type="lab";if(type)QR.type=type;
+  const parts=t.split(/,|\band\b|\n|;|\+/i);parts.forEach(p=>{const al=QR_ALIAS.find(([re])=>re.test(p));if(!al)return;const m=p.match(/(\d{1,3})\s*[a-z]/i)||p.match(/\b(one|two|three|four|five|six)\b/i);const w={one:1,two:2,three:3,four:4,five:5,six:6};const n=m?(Number(m[1])||w[String(m[1]).toLowerCase()]||1):1;QR.roles[al[1]]=Math.max(QR.roles[al[1]]||0,Math.min(n,99))});
+  const sal=low.match(/(\d{1,3}(?:\.\d)?)\s*k\b/)||low.match(/(?:₹|rs\.?|salary)\s*(\d{4,6})/)||low.match(/\b(\d{2},?\d{3})\b(?![\d])/);if(sal&&!QR.sal){let v=Number(String(sal[1]).replace(/,/g,""));if(/k/.test(sal[0]))v*=1000;if(v>=5000&&v<=300000)QR.sal=String(Math.round(v))}
+  const add=o=>{if(!QR.opts.includes(o))QR.opts.push(o)};if(/food (and|&) (stay|accom)|accommodation|stay provided/.test(low))add("Food & stay");if(/stay.?in|live.?in/.test(low))add("Stay-in");if(/part.?time/.test(low))add("Part-time");if(/veg only|pure veg|only veg/.test(low))add(QR.type==="home"?"Veg cooking":"Veg only");if(/female|lady|women/.test(low))add("Female only");if(/24 ?h/.test(low))add("24 hrs");if(/night/.test(low))add("Night shift");
+  if(/immediate|urgent|asap/.test(low))QR.join="Immediate";const tm=t.match(/\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)?\s*(?:to|-|–)\s*\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)?/i);if(tm)add(tm[0].replace(/\s+/g," "));
+  const ar=t.match(/\b(?:in|at|near|branch)\s+([A-Z][a-zA-Z]+(?:\s[A-Z][a-zA-Z]+)?)/);if(ar&&!QR.area)QR.area=ar[1];
+  qrSuggest();qrDraw();const qb=$("#qrBody");if(qb)qb.scrollTop=0;toast("Filled from the note — check the chips")}
+function qrRecent(){const T=now();const seen=new Set();return list("callevents").filter(e=>T-(e.at||0)<36*3600e3&&e.dir!=="ai").sort((a,b)=>b.at-a.at).map(e=>{const ph=digits(e.phone).slice(-10);if(ph.length!==10||seen.has(ph))return null;seen.add(ph);const w=callWho(ph);if(w&&w.kind==="cand")return null;return{ph,nm:w&&w.name||"",at:e.at}}).filter(Boolean).slice(0,5)}
+function qrHtml(){const T=QR_T[QR.type],ch=(on,act,v,l,x)=>`<button class="qrc ${on?"on":""}" data-act="${act}" data-v="${esc(v)}">${l}${x||""}</button>`;
+  const due=qrDue(QR.when),rc=qrRecent(),total=Object.values(QR.roles).reduce((a,b)=>a+b,0);
+  const roleChips=[...T.roles,...Object.keys(QR.roles).filter(r=>!T.roles.includes(r))].map(r=>{const n=QR.roles[r]||0;return`<span class="qrr ${n?"on":""}"><button data-act="qrRole" data-v="${esc(r)}">${esc(r)}${n?` <b>×${n}</b>`:""}</button>${n?`<button class="qrm" data-act="qrRoleMinus" data-v="${esc(r)}" aria-label="Less">−</button>`:""}</span>`}).join("");
+  return`<div class="qr"><div class="qrh"><b>⚡ New requirement</b><button class="x" data-act="closeModal" aria-label="Close">×</button></div><div class="qrbody" id="qrBody">
+   <div class="qrt">${Object.entries(QR_T).map(([k,v])=>ch(QR.type===k,"qrType",k,v.i+" "+v.l)).join("")}</div>
+   <div class="qrl">Quick note <small class="muted">speak or type what the client said — chips fill themselves</small></div><div class="qrnote"><textarea id="qrNote" rows="3" placeholder="Type or tap 🎤 and speak — e.g. 2 hk, 2 dish washer, food and stay, immediate, 15k">${esc(QR.note)}</textarea>
+     <div class="qrnb"><button class="qrc ${QR.sr?"rec":""}" data-act="qrMic">${QR.sr?"⏺ Listening…":"🎤 Speak"}</button><button class="qrc" data-act="qrFill">✨ Fill chips from note</button></div></div>
+   ${rc.length?`<div class="qrl">Recent calls</div><div class="qrw">${rc.map(r=>ch(QR.phone===r.ph,"qrPick",r.ph,"📞 "+esc(r.nm||"…"+r.ph.slice(-4)),` <small>${ago(r.at)}</small>`)).join("")}</div>`:""}
+   <div class="qr2"><input id="qrName" placeholder="Contact name" value="${esc(QR.name)}" autocomplete="off"><input id="qrPhone" inputmode="tel" placeholder="Mobile" value="${esc(QR.phone)}"></div>
+   <input id="qrBiz" placeholder="${QR.type==="home"?"Family / area (optional)":"Business / branch"}" value="${esc(QR.biz)}" list="qrBizL"><datalist id="qrBizL">${list("clients").slice(0,300).map(c=>`<option value="${esc(c.name)}">`).join("")}</datalist>
+   <div class="qrl">Who they need ${total?`<b>· ${total} staff</b>`:""} <small class="muted">tap again for more</small></div><div class="qrw">${roleChips}<input id="qrOther" class="qrin" placeholder="+ other role" value="${esc(QR.other)}"></div>
+   <div class="qrl">Details</div><div class="qrw">${T.opts.map(o=>ch(QR.opts.includes(o),"qrOpt",o,esc(o))).join("")}${QR.opts.filter(o=>!T.opts.includes(o)).map(o=>ch(true,"qrOpt",o,esc(o))).join("")}</div>
+   <div class="qrl">Salary ₹ / month</div><div class="qrw">${T.sal.map(s=>ch(String(QR.sal)===String(s),"qrSal",s,(s/1000)+"k")).join("")}</div>
+   <div class="qr2"><input id="qrSal" inputmode="numeric" placeholder="Other salary ₹" value="${esc(QR.sal&&!T.sal.includes(Number(QR.sal))?QR.sal:"")}"><input id="qrArea" placeholder="Area / city" value="${esc(QR.area)}"></div>
+   <div class="qrl">Joining</div><div class="qrw">${QR_JOIN.map(j=>ch(QR.join===j,"qrJoin",j,esc(j))).join("")}</div>
+   <div class="qrl">Follow-up reminder ${due?`<b>· ${esc(due.toLocaleString("en-IN",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))}</b>`:""}${QR.fuAuto?` <small class="muted">suggested</small>`:""}</div>
+   <div class="qrw">${QR_WHAT.map(w=>ch(QR.what===w,"qrWhat",w,esc(w))).join("")}</div>
+   <div class="qrw">${QR_WHEN.map(([k,l])=>ch(QR.when===k,"qrWhen",k,l)).join("")}${QR.when==="cus"?`<input id="qrCus" class="qrin" type="datetime-local" value="${esc(QR.cus)}">`:""}${ch(QR.when==="none","qrWhen","none","No reminder")}</div>
+  </div><div class="qrf"><button class="btn" data-act="closeModal">Cancel</button><button class="btn pri" data-act="qrSave">Save requirement</button></div></div>`}
+function qrDraw(){const b=$("#modal .box");if(!b||!QR)return;const st=($("#qrBody")||{}).scrollTop||0;b.innerHTML=qrHtml();const nb=$("#qrBody");if(nb)nb.scrollTop=st}
+function qrOpen(pre){qrNew(pre);openModal(qrHtml());const b=$("#modal .box");if(b)b.classList.add("qrbox")}
+function qrSummary(){const T=QR_T[QR.type],roles=Object.entries(QR.roles).filter(([,n])=>n>0).map(([r,n])=>n+" "+r);if(QR.other.trim())roles.push(QR.other.trim());
+  return{roles,txt:roles.join(", "),count:Object.values(QR.roles).reduce((a,b)=>a+b,0)+(QR.other.trim()?1:0),T}}
+function qrSave(){const ph=digits(QR.phone).slice(-10),s=qrSummary();
+  if(!s.roles.length&&!QR.note.trim()){toast("Tap at least one role or write a note");return}if(!QR.name.trim()&&!QR.biz.trim()&&ph.length!==10){toast("Add a name, business or mobile");return}
+  if(QR.phone&&ph.length!==10){toast("Mobile should be 10 digits");return}
+  const w=ph?callWho(ph):null,cl=w&&w.kind==="client"?client(w.id):(QR.biz?list("clients").find(c=>String(c.name).toLowerCase()===QR.biz.trim().toLowerCase()):null);
+  const shiftOpts=QR.opts.filter(o=>/shift|hrs|am|pm|part-time|day job/i.test(o)),stayOpts=QR.opts.filter(o=>/stay|food/i.test(o)),other=QR.opts.filter(o=>!shiftOpts.includes(o)&&!stayOpts.includes(o));
+  const id=uid("e");put("enquiries",id,{name:QR.name.trim()||QR.biz.trim()||("Client …"+ph.slice(-4)),phone:ph,business:QR.biz.trim(),service:s.T.l,roles:s.txt,count:s.count?String(s.count):"",location:QR.area.trim(),salary:QR.sal?"₹"+Number(QR.sal).toLocaleString("en-IN"):"",shift:shiftOpts.join(", "),stay:stayOpts.join(", "),joinBy:QR.join,
+    notes:[other.join(", "),QR.note.trim()].filter(Boolean).join(" — "),channel:"Call",fields:{},ref:"SPR-"+today().slice(2).replace(/-/g,"")+"-"+String(Math.floor(1000+Math.random()*9000)),status:"new",submittedAt:now(),createdBy:S.me,quick:{type:QR.type,roles:QR.roles,opts:QR.opts},clientId:cl?cl.id:undefined});
+  const due=QR.when&&QR.when!=="none"?qrDue(QR.when):null;
+  if(due){const k=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0"),tm=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");
+    put("tasks",uid("t"),Object.assign({title:(QR.what||"Follow up")+" · "+(QR.biz.trim()||QR.name.trim()||"client")+(s.txt?" ("+s.txt.slice(0,60)+")":""),due:k,time:tm,dueAt:due.getTime(),owner:S.me,done:false,createdAt:now(),enquiryId:id},cl?{clientId:cl.id}:{}));
+    if(cl)patch("clients",cl.id,{nextFollowUp:k,nextFollowTime:tm,nextAction:QR.what||"Follow up"})}
+  log("⚡ Requirement noted: "+(s.txt||"see note")+" — "+(QR.biz||QR.name||ph),cl?{clientId:cl.id}:{});lsset("myc_qr_type",QR.type);
+  const msg=`Thank you for contacting Spore Manpower.\nNoted your requirement: ${s.txt||"staff"}${QR.area?" at "+QR.area:""}${QR.sal?", salary around ₹"+Number(QR.sal).toLocaleString("en-IN"):""}.\n${QR.what==="Send profiles"&&due?"We will share suitable profiles by "+due.toLocaleString("en-IN",{weekday:"short",hour:"numeric",minute:"2-digit"})+".":"We will get back to you shortly."}\n— Spore Manpower`;
+  const canWa=ph.length===10&&!recLock();QR=null;
+  openModal(`<div class="mh"><h3>✅ Saved</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><div>${esc(s.txt||"Requirement")} — in <b>Client enquiries</b>${due?`, reminder ${esc(due.toLocaleString("en-IN",{weekday:"short",hour:"numeric",minute:"2-digit"}))}`:""}.</div>${canWa?`<div class="small muted" style="margin-top:8px">Send the client a short confirmation?</div><pre class="small" style="white-space:pre-wrap;background:#f5f7fa;padding:10px;border-radius:8px">${esc(msg)}</pre>`:""}</div>
+    <div class="mf"><button class="btn" data-act="closeModal">Done</button><button class="btn" data-act="qrAgain">⚡ Another</button>${canWa?`<a class="btn pri" href="https://wa.me/91${ph}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" data-act="closeModal">💬 WhatsApp it</a>`:""}</div>`,true);scheduleRender()}
+{const st=document.createElement("style");st.textContent=`
+#modal .box.qrbox{max-width:640px;padding:0;display:flex;flex-direction:column;max-height:92vh;overflow:hidden}
+.qr{display:flex;flex-direction:column;min-height:0;height:100%}.qrh{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eef0f4;font-size:17px}
+.qrbody{overflow:auto;padding:10px 14px 16px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.qrf{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid #eef0f4;background:#fff}.qrf .btn{min-height:44px;padding:0 18px}.qrf .pri{flex:1;max-width:260px}
+.qrt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.qrt .qrc{padding:12px 6px;font-size:14px;font-weight:600;justify-content:center}
+.qrl{font-size:12.5px;font-weight:700;color:#5b6576;text-transform:uppercase;letter-spacing:.03em;margin-top:6px}.qrl small{text-transform:none;font-weight:400;letter-spacing:0}
+.qrw{display:flex;flex-wrap:wrap;gap:6px}.qrc{display:inline-flex;align-items:center;gap:4px;border:1px solid #d3d9e3;background:#fff;border-radius:18px;padding:8px 12px;font-size:14px;cursor:pointer;color:#26303d}.qrc.on{background:#2e3e50;border-color:#2e3e50;color:#fff}.qrc.rec{background:#e53935;color:#fff;border-color:#e53935}.qrc small{opacity:.7}
+.qrr{display:inline-flex;border:1px solid #d3d9e3;border-radius:18px;overflow:hidden;background:#fff}.qrr button{border:0;background:none;padding:8px 12px;font-size:14px;cursor:pointer;color:#26303d}.qrr.on{background:#1fb595;border-color:#1fb595}.qrr.on button{color:#fff}.qrr .qrm{border-left:1px solid rgba(255,255,255,.4);padding:8px 11px;font-weight:700}
+.qr input,.qr textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d3d9e3;border-radius:10px;font-size:16px;font-family:inherit}.qr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qr .qrin{width:auto;flex:1;min-width:120px;padding:8px 12px;border-radius:18px;font-size:14px}
+.qrnote{display:flex;flex-direction:column;gap:6px}.qrnb{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:700px){#modal .box.qrbox{position:fixed;left:0;right:0;bottom:0;top:auto;max-width:none;width:100%;max-height:94vh;border-radius:16px 16px 0 0;margin:0}}
+.mqfab{position:fixed;left:14px;bottom:20px;z-index:25;border:0;border-radius:28px;background:#ff9f1c;color:#1d2530;font-weight:700;font-size:15px;padding:14px 18px;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}`;document.head.appendChild(st)}
+document.addEventListener("input",e=>{const t=e.target;if(!QR||!t||!t.id)return;const m={qrName:"name",qrPhone:"phone",qrBiz:"biz",qrArea:"area",qrNote:"note",qrOther:"other",qrCus:"cus",qrSal:"sal"};if(m[t.id]){QR[m[t.id]]=t.value;if(t.id==="qrSal")QR.sal=t.value.replace(/\D/g,"")}});
+document.addEventListener("change",e=>{if(QR&&e.target&&e.target.id==="qrCus")qrDraw();if(QR&&e.target&&e.target.id==="qrSal")qrDraw()});
+/* entry points: phone CRM (orange button + menu), Client enquiries page, Clients page */
+{const _f=mFab;mFab=function(items){let h=_f.call(this,[["⚡","Quick requirement",'data-act="qrOpen"']].concat(items||[]));try{if(!S.mFab&&S.mMode==="crm"&&mCrmOk())h+=`<button class="mqfab" data-act="qrOpen">⚡ Requirement</button>`}catch(e){}return h}}
+{const _a=VIEWS.enquiries.actions;VIEWS.enquiries.actions=function(){return`<button class="btn pri" data-act="qrOpen">⚡ Quick requirement</button>`+_a.apply(this,arguments)}}
+const V77_ACTS={
+  qrOpen:el=>{S.mFab=false;if(store.mode==="sb"&&!(S.admin||allowed("enquiries"))){toast("Only the owner/admin can note client requirements");return}qrOpen({phone:el&&el.dataset&&el.dataset.ph||""})},
+  qrAgain:()=>qrOpen({}),
+  qrType:el=>{QR.type=el.dataset.v;QR.opts=QR.opts.filter(o=>QR_T[QR.type].opts.includes(o)||/am|pm/.test(o));qrDraw()},
+  qrPick:el=>{const ph=el.dataset.v;QR.phone=ph;const w=callWho(ph);if(w&&w.name&&!QR.name)QR.name=w.name;if(w&&w.kind==="client"){const c=client(w.id);if(c)QR.biz=c.name}qrDraw()},
+  qrRole:el=>{const r=el.dataset.v;QR.roles[r]=(QR.roles[r]||0)+1;qrDraw()},
+  qrRoleMinus:el=>{const r=el.dataset.v;QR.roles[r]=(QR.roles[r]||0)-1;if(QR.roles[r]<=0)delete QR.roles[r];qrDraw()},
+  qrOpt:el=>{const o=el.dataset.v,i=QR.opts.indexOf(o);if(i<0)QR.opts.push(o);else QR.opts.splice(i,1);qrDraw()},
+  qrSal:el=>{QR.sal=String(QR.sal)===el.dataset.v?"":el.dataset.v;qrDraw()},
+  qrJoin:el=>{QR.join=QR.join===el.dataset.v?"":el.dataset.v;qrSuggest();qrDraw()},
+  qrWhat:el=>{QR.what=el.dataset.v;QR.fuAuto=false;qrDraw()},
+  qrWhen:el=>{QR.when=el.dataset.v;QR.fuAuto=false;if(QR.when==="cus"&&!QR.cus){const d=new Date(Date.now()+3*3600e3);QR.cus=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}qrDraw()},
+  qrFill:()=>qrFill(),
+  qrMic:()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Speaking isn't supported here — type the note");return}
+    if(QR.sr){try{QR.sr.stop()}catch(e){}return}const r=new SR();r.lang="en-IN";r.interimResults=true;r.continuous=true;const base=QR.note?QR.note+" ":"";
+    r.onresult=e=>{let s="";for(const x of e.results)s+=x[0].transcript+" ";if(!QR)return;QR.note=(base+s).trim();const t=$("#qrNote");if(t)t.value=QR.note};
+    r.onend=()=>{if(!QR)return;QR.sr=null;if(QR.note.trim())qrFill();else qrDraw()};r.onerror=()=>{if(QR){QR.sr=null;qrDraw()}};QR.sr=r;try{r.start()}catch(e){QR.sr=null}qrDraw()},
+  qrSave:()=>qrSave()};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7883,7 +7993,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS,V76_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS,V76_ACTS,V77_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
