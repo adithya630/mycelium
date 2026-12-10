@@ -7294,6 +7294,28 @@ const V77_ACTS={
     r.onresult=e=>{let s="";for(const x of e.results)s+=x[0].transcript+" ";if(!QR)return;QR.note=(base+s).trim();const t=$("#qrNote");if(t)t.value=QR.note};
     r.onend=()=>{if(!QR)return;QR.sr=null;if(QR.note.trim())qrFill();else qrDraw()};r.onerror=()=>{if(QR){QR.sr=null;qrDraw()}};QR.sr=r;try{r.start()}catch(e){QR.sr=null}qrDraw()},
   qrSave:()=>qrSave()};
+/* ===== v78 · After a client call ends: a small "⚡ Note requirement" card pops up with the number, name and type already filled ===== */
+const QA={shown:{},el:null};
+function qaGuess(ph){const w=callWho(ph)||{};let type="",biz="",name=w.name||"";
+  const enq=list("enquiries").filter(e=>digits(e.phone)===ph).sort((a,b)=>(b.submittedAt||0)-(a.submittedAt||0))[0];
+  if(enq){if(enq.quick&&enq.quick.type)type=enq.quick.type;else{const v=enqView(enq);const t=(v.service+" "+v.roles).toLowerCase();type=/home|baby|nanny|maid|cook|elder|patient/.test(t)?"home":/hotel|restaurant|chef|kal|captain|waiter|dish/.test(t)?"rest":t?"lab":"";biz=v.business||"";name=name||v.name}}
+  if(w.kind==="client"){const c=client(w.id);if(c){biz=c.name;const t=String((c.industry||"")+" "+(c.vertical||"")).toLowerCase();if(!type)type=/home|family|household/.test(t)?"home":/hotel|restaurant|food|cafe|bhavan/.test(t)?"rest":"lab"}}
+  return{kind:w.kind||"",type,biz,name}}
+function qaShow(ev){const ph=digits(ev.phone).slice(-10);if(ph.length!==10||QA.shown[ph]&&now()-QA.shown[ph]<10*60e3)return;
+  if($("#modal.show")||QR){setTimeout(()=>qaShow(ev),8000);return}
+  const g=qaGuess(ph);if(g.kind==="cand")return;QA.shown[ph]=now();qaHide();
+  const d=document.createElement("div");d.className="qacard";d.innerHTML=`<div class="qat">📞 Call ${ev.dir==="in"?"from":"with"} <b>${esc(g.biz||g.name||"…"+ph.slice(-4))}</b> ended</div><div class="qas">Client requirement? Note it in 20 seconds.</div>
+   <div class="qab"><button class="btn sm" data-act="qaNo">Not a client</button><button class="btn sm pri" data-act="qaGo" data-ph="${ph}">⚡ Note requirement</button></div>`;
+  document.body.appendChild(d);QA.el=d;QA.t=setTimeout(qaHide,90000)}
+function qaHide(){clearTimeout(QA.t);if(QA.el){QA.el.remove();QA.el=null}}
+{const _p=put;put=function(c,id,obj){const isNew=c==="callevents"&&!(D().callevents||{})[id];const r=_p.apply(this,arguments);
+  try{if(isNew&&obj&&(obj.dir==="in"||obj.dir==="out")&&obj.dir!=="ai"&&now()-(obj.at||0)<5*60e3&&(Number(obj.dur)||0)>=15&&(store.mode!=="sb"||S.admin)&&!mainSet().qaOff)setTimeout(()=>qaShow(obj),1500)}catch(e){}
+  return r}}
+{const st=document.createElement("style");st.textContent=`.qacard{position:fixed;left:12px;right:12px;bottom:86px;z-index:260;max-width:460px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:14px 16px;border-left:5px solid #ff9f1c;animation:qaIn .25s ease}
+.qat{font-size:15.5px}.qas{font-size:13px;color:#667;margin-top:2px}.qab{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.qab .btn{min-height:40px}@keyframes qaIn{from{transform:translateY(20px);opacity:0}}`;document.head.appendChild(st)}
+const V78_ACTS={
+  qaGo:el=>{const ph=el.dataset.ph,g=qaGuess(ph);qaHide();qrOpen({phone:ph,name:g.name,biz:g.biz,type:g.type||undefined})},
+  qaNo:()=>qaHide()};
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7993,7 +8015,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS,V76_ACTS,V77_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS,V76_ACTS,V77_ACTS,V78_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
