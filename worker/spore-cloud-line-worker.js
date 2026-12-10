@@ -339,6 +339,67 @@ async function announce(req, env) {
   return J(req, env, { ok: r.ok }, r.ok ? 200 : 502);
 }
 
+/* ---------- Spore AI Recruiter (Sarvam Voice Agents) ----------
+   Off unless AIR_ON = "on" on this Worker AND the owner switches it on in Mycelium.
+   Calls only rows an admin queued in air_calls; checks the do-not-call list and calling hours here too.
+   Settings (Worker → Settings → Variables): AIR_ON, SARVAM_ORG_ID, SARVAM_WORKSPACE_ID, SARVAM_APP_ID,
+   SARVAM_APP_VERSION, SARVAM_CONNECTION_ID, AIR_NUMBER (the AI's own number). Secret: SARVAM_AGENT_KEY
+   (the workspace API key from the Sarvam dashboard; falls back to SARVAM_API_KEY). */
+const AIR_VARS = ['SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'AIR_NUMBER'];
+const AIR_LANGS = ['Tamil', 'English', 'Hindi', 'Telugu', 'Kannada', 'Malayalam'];
+function airMissing(env) { const m = AIR_VARS.filter((k) => !env[k]); if (!(env.SARVAM_AGENT_KEY || env.SARVAM_API_KEY)) m.push('SARVAM_AGENT_KEY'); return m; }
+function airState(env) { const m = airMissing(env); return { on: env.AIR_ON === 'on', ready: !m.length, missing: m }; }
+function airHours() { // 9:30 am – 7:00 pm IST, Monday – Saturday
+  const t = new Date(Date.now() + 5.5 * 3600e3), d = t.getUTCDay(), m = t.getUTCHours() * 60 + t.getUTCMinutes();
+  return d !== 0 && m >= 570 && m < 1140;
+}
+async function airCall(req, env, origin) {
+  const u = await whoIs(req, env); if (!u) return J(req, env, { ok: false, error: 'Sign in to Mycelium' }, 401);
+  if (!u.admin) return J(req, env, { ok: false, error: 'Admin only' }, 403);
+  const st = airState(env);
+  if (!st.on) return J(req, env, { ok: false, error: 'The AI recruiter is switched off on the voice server (AIR_ON)' }, 403);
+  if (!st.ready) return J(req, env, { ok: false, error: 'Not set up yet: ' + st.missing.join(', ') }, 503);
+  if (!airHours()) return J(req, env, { ok: false, error: 'Outside calling hours (9:30 am – 7 pm, Monday to Saturday)' }, 403);
+  const b = await req.json().catch(() => ({})), ref = String(b.ref || '');
+  if (!/^air_[a-z0-9]{8,40}$/i.test(ref)) return J(req, env, { ok: false, error: 'Bad reference' }, 400);
+  const SB = cfg(env, 'SUPABASE_URL'), h = { apikey: cfg(env, 'SUPABASE_KEY'), Authorization: 'Bearer ' + u.tok, 'Content-Type': 'application/json' };
+  const rr = await fetch(SB + '/rest/v1/air_calls?select=*&ref=eq.' + encodeURIComponent(ref), { headers: h });
+  const row = rr.ok ? (await rr.json())[0] : null;
+  if (!row) return J(req, env, { ok: false, error: 'This call is not in the AI queue (run 14-ai-recruiter.sql?)' }, 404);
+  if (row.status !== 'queued') return J(req, env, { ok: false, error: 'Already called' }, 409);
+  const dn = await fetch(SB + '/rest/v1/air_dnc?select=phone&phone=eq.' + row.phone, { headers: h });
+  if (dn.ok && (await dn.json()).length) return J(req, env, { ok: false, error: 'This number is on the do-not-call list' }, 403);
+  const lang = AIR_LANGS.includes(row.lang) ? row.lang : 'Tamil';
+  const body = {
+    app_config: {
+      app_id: env.SARVAM_APP_ID, app_version: Number(env.SARVAM_APP_VERSION) || 1,
+      connection_config: { connection_id: env.SARVAM_CONNECTION_ID, agent_phone_number: env.AIR_NUMBER },
+      agent_variables: { candidate_name: row.name || '', start_language: lang, source: row.source || '', call_ref: ref },
+      app_overrides: { initial_language_name: lang },
+    },
+    user_config: { user_phone_number: '+91' + row.phone },
+    webhook_config: { url: origin + '/hook/' + env.HOOK_SECRET + '/air', metadata: { ref, tk: row.token } },
+  };
+  const r = await jfetch('https://apps.sarvam.ai/api/outbounds/v1/orgs/' + encodeURIComponent(env.SARVAM_ORG_ID) + '/workspaces/' + encodeURIComponent(env.SARVAM_WORKSPACE_ID) + '/outbounds',
+    { method: 'POST', headers: { 'X-API-Key': env.SARVAM_AGENT_KEY || env.SARVAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok || !r.d.attempt_id) {
+    console.log('air call failed', r.status, JSON.stringify(r.d).slice(0, 400));
+    return J(req, env, { ok: false, error: engineErr('Sarvam agent', r) }, 502);
+  }
+  await fetch(SB + '/rest/v1/air_calls?ref=eq.' + encodeURIComponent(ref), { method: 'PATCH', headers: h, body: JSON.stringify({ status: 'dialing', attempt_id: r.d.attempt_id, attempts: (row.attempts || 0) + 1, updated_at: new Date().toISOString() }) });
+  console.log('air call placed', ref, r.d.attempt_id);
+  return J(req, env, { ok: true, attempt: r.d.attempt_id });
+}
+async function airHook(req, env) {
+  const b = await req.json().catch(() => null); if (!b) return new Response('bad', { status: 400 });
+  const md = (b.webhook_config && b.webhook_config.metadata) || b.metadata || {};
+  const keep = { attempt_id: b.attempt_id, status: b.status, duration: b.duration, interaction_id: b.interaction_id, final_agent_variables: b.final_agent_variables || null, interaction_transcript: (b.interaction_transcript || []).slice(0, 400) };
+  const r = await fetch(cfg(env, 'SUPABASE_URL') + '/rest/v1/rpc/air_submit', { method: 'POST', headers: { apikey: cfg(env, 'SUPABASE_KEY'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_ref: String(md.ref || ''), p_token: String(md.tk || ''), p_status: String(b.status || ''), p_result: keep }) });
+  console.log('air result', md.ref, b.status, r.status);
+  return new Response('ok');
+}
+
 /** Admin tools for Calls > Team: list the account's numbers, and cut a person's line at once when access is switched off. */
 async function admin(req, env, what) {
   const u = await whoIs(req, env); if (!u) return J(req, env, { ok: false, error: 'Sign in to Mycelium' }, 401);
@@ -355,7 +416,7 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     try {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
-      if (p === '/' || p === '/health') return J(req, env, { ok: true, service: 'Spore line for Mycelium', ready: ['PLIVO_AUTH_ID', 'PLIVO_AUTH_TOKEN', 'PLIVO_NUMBER', 'HOOK_SECRET'].every((k) => !!env[k]), ai: engines(env), notice: !!notice(env) });
+      if (p === '/' || p === '/health') return J(req, env, { ok: true, service: 'Spore line for Mycelium', ready: ['PLIVO_AUTH_ID', 'PLIVO_AUTH_TOKEN', 'PLIVO_NUMBER', 'HOOK_SECRET'].every((k) => !!env[k]), ai: engines(env), notice: !!notice(env), air: airState(env) });
       if (p === '/token' && req.method === 'POST') return await token(req, env, url.origin);
       if (p === '/rec' && req.method === 'GET') return await recording(req, env, url);
       if (p === '/calls' && req.method === 'GET') return await recent(req, env, url);
@@ -365,9 +426,11 @@ export default {
       if (p === '/ai/start' && req.method === 'POST') return await aiStart(req, env);
       if (p === '/ai/result' && req.method === 'GET') return await aiResult(req, env, url);
       if (p === '/ai/announce' && req.method === 'POST') return await announce(req, env);
+      if (p === '/air/call' && req.method === 'POST') return await airCall(req, env, url.origin);
       const hook = env.HOOK_SECRET && p.startsWith('/hook/' + env.HOOK_SECRET + '/') ? p.slice(('/hook/' + env.HOOK_SECRET + '/').length) : '';
       if ((hook === 'answer' || hook === 'menu' || hook === 'next' || hook === 'after') && req.method === 'POST') return await answer(req, env, url.origin + '/hook/' + env.HOOK_SECRET, url, hook === 'answer' ? '' : hook);
       if (hook === 'dialcb') { try { const f = await req.formData(), o = {}; for (const [k, v] of f.entries()) if (/Dial|Cause|Status|Action|BLeg|To$|From$/i.test(k)) o[k] = String(v).slice(0, 80); console.log('dial event', JSON.stringify(o)); } catch (e) {} return XML(''); }
+      if (hook === 'air' && req.method === 'POST') return await airHook(req, env);
       if (hook === 'hangup' || hook === 'recorded') return XML('');
       return J(req, env, { ok: false, error: 'Not found' }, 404);
     } catch (e) { return J(req, env, { ok: false, error: 'Server error: ' + String((e && e.message) || e).slice(0, 200) }, 500); }

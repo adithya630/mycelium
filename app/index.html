@@ -7075,6 +7075,115 @@ document.addEventListener("input",e=>{if(e.target&&e.target.id==="mCmt")S.mCmt=e
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.id==="mCmt"){e.preventDefault();V75_ACTS.mCmtSend()}});
 /* leaving the phone screen closes the lead page; Android back button goes back to the list */
 window.addEventListener("hashchange",()=>{if(location.hash!=="#m"&&S.mDet){S.mDet=null;mRecStop(false)}});
+/* ===== v76 · Spore AI Recruiter (owner/admin): AI screening calls through Sarvam Voice Agents on the AI's own number.
+   Off by default (two switches: AIR_ON on the voice server + the switch on this page). Only people who applied, registered
+   or called us; do-not-call list; 9:30–7 Mon–Sat; 20-call pilot before more; results come back as AI drafts that a person applies. ===== */
+{const i=ROUTES.findIndex(r=>r[0]==="team");ROUTES.splice(i<0?ROUTES.length:i+1,0,["air","AI recruiter",'<rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5M2 12h3M19 12h3"/>'])}
+{const _al=allowed;allowed=function(r){if(r==="air")return store.mode!=="sb"||!!S.admin;return _al.apply(this,arguments)}}
+const AIR={h:null,rows:[],dnc:new Set(),loaded:0,noTable:false,busy:{},err:"",imp:0};
+const AIR_LANG=["Tamil","English","Hindi","Telugu","Kannada","Malayalam"];
+const airOnApp=()=>!!mainSet().airOn;
+const airPilotMax=()=>mainSet().airPilotOk?0:20;
+const airCap=()=>Number(mainSet().airCap)||50;
+const airRand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>"abcdefghijklmnopqrstuvwxyz0123456789"[x%36]).join("")};
+const airHoursNow=()=>{const t=new Date(Date.now()+5.5*3600e3),d=t.getUTCDay(),m=t.getUTCHours()*60+t.getUTCMinutes();return d!==0&&m>=570&&m<1140};
+async function airHealth(){if(!LN.url){AIR.h={on:false,ready:false,missing:[]};return}try{const j=await(await fetch(LN.url+"/health")).json();AIR.h=j.air||{on:false,ready:false,missing:["voice server update"]}}catch(e){AIR.h={on:false,ready:false,missing:["voice server not reachable"]}}}
+async function airLoad(force){if(store.mode!=="sb"||!S.admin||!SB.c)return;if(!force&&now()-AIR.loaded<20000)return;AIR.loaded=now();
+  try{const a=await SB.c.from("air_calls").select("*").order("created_at",{ascending:false}).limit(500);
+    if(a.error){AIR.noTable=/air_calls|relation|schema cache/i.test(a.error.message||"");AIR.err=a.error.message||"";return}
+    AIR.noTable=false;AIR.err="";AIR.rows=a.data||[];const d=await SB.c.from("air_dnc").select("phone").limit(5000);AIR.dnc=new Set((d.data||[]).map(x=>x.phone));
+    await airImport()}catch(e){AIR.err=String(e&&e.message||e)}
+  finally{if(S.route==="air")scheduleRender()}}
+/* who may get an AI call: applied (candidates added in the last 90 days), registered (website, 90 days) or called us (7 days) */
+function airEligible(){const T=now(),out=new Map(),stop=new Set(AIR.dnc);
+  const byPh={};AIR.rows.forEach(r=>{(byPh[r.phone]=byPh[r.phone]||[]).push(r)});
+  const add=(ph,o)=>{ph=digits(ph).slice(-10);if(!/^[6-9]\d{9}$/.test(ph)||stop.has(ph)||out.has(ph))return;
+    const w=callWho(ph);if(w&&(w.kind==="client"||w.kind==="enq"||w.kind==="enquiry"))return;
+    const c=w&&w.kind==="cand"?cand(w.id):null;if(c&&((c.tags||[]).some(t=>/do.?not.?call|dnc/i.test(t))||["Placed","Joined","Hired"].includes(c.status)))return;
+    const past=byPh[ph]||[];if(past.some(r=>["queued","dialing","done","imported"].includes(r.status)))return;
+    if(past.length>=3)return;if(past.some(r=>T-Date.parse(r.updated_at||r.created_at)<20*3600e3))return;
+    const lg=((c&&c.languages)||o.languages||[]).find(l=>AIR_LANG.includes(l))||"Tamil";
+    out.set(ph,Object.assign({phone:ph,cid:c?c.id:"",name:(c&&c.name)||o.name||"",lang:lg,tries:past.length},o))};
+  list("callevents").filter(e=>(e.dir==="in"||e.dir==="missed")&&T-(e.at||0)<7*DAY).sort((a,b)=>b.at-a.at).forEach(e=>add(e.phone,{src:"Called us",at:e.at}));
+  list("registrations").filter(r=>T-(r.submittedAt||r.at||0)<90*DAY).sort((a,b)=>(b.submittedAt||0)-(a.submittedAt||0)).forEach(r=>add(r.phone||r.mobile,{src:"Registered on website",at:r.submittedAt||r.at,name:r.name||r.fullName||"",languages:r.languages||[]}));
+  list("candidates").filter(c=>T-(c.createdAt||0)<90*DAY).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(c=>add(c.phone,{src:"Applied"+(c.source?" · "+c.source:""),at:c.createdAt}));
+  return[...out.values()]}
+const airToday=()=>AIR.rows.filter(r=>String(r.created_at||"").slice(0,10)===new Date().toISOString().slice(0,10)).length;
+function airBlock(){const h=AIR.h;if(store.mode!=="sb")return"Works in the live Mycelium only";if(AIR.noTable)return"Run 14-ai-recruiter.sql first";
+  if(!h||!h.ready)return"Sarvam is not connected yet";if(!h.on)return"Switched off on the voice server";if(!airOnApp())return"Switch the AI recruiter on above";
+  if(!airHoursNow())return"Calls only 9:30 am – 7 pm, Mon–Sat";const pm=airPilotMax();if(pm&&AIR.rows.length>=pm)return"Pilot of 20 calls done — review it, then allow more";
+  if(airToday()>=airCap())return"Today's limit of "+airCap()+" calls reached";return""}
+/* Sarvam's answer → the same AI draft format as recorded Spore-line calls */
+function airFields(v){const raw={},y=x=>x!=null&&x!=="";const sure=!!v.readback_confirmed;
+  if(y(v.full_name))raw.name={v:v.full_name,sure:sure&&!v.name_unclear};
+  if(y(v.location))raw.location={v:v.location,sure:true};if(y(v.role_wanted))raw.role={v:v.role_wanted,sure:true};
+  if(y(v.experience_years))raw.expYears={v:v.experience_years,sure};if(y(v.current_salary))raw.currentSalary={v:v.current_salary,sure:true};if(y(v.expected_salary))raw.expectedSalary={v:v.expected_salary,sure};
+  if(y(v.joining_date)){const j=String(v.joining_date).toLowerCase(),n=Number((j.match(/\d+/)||[])[0]);raw.notice={v:/immediate|now|today|tomorrow/.test(j)?"Immediate":!n?"":n<=7?"Within 7 days":n<=15?"15 days":n<=30?"30 days":"60+ days",sure:true}}
+  if(y(v.languages)){const a=(Array.isArray(v.languages)?v.languages:String(v.languages).split(/,|\/|&| and /i)).map(s=>String(s).trim().toLowerCase()).filter(Boolean).map(s=>s[0].toUpperCase()+s.slice(1));raw.languages={v:a,sure:true}}
+  if(y(v.vertical))raw.vertical={v:/home/i.test(v.vertical)?"home":/company|business|hotel|office/i.test(v.vertical)?"company":"",sure:!v.vertical_both};
+  return aicClean(raw,[])}
+const AIR_OUT={screened:"Screened",callback_requested:"Call back later",not_interested:"Not interested",wrong_number:"Wrong number",do_not_call:"Do not call",wrong_person:"Someone else answered",noisy_line:"Noisy line",dropped:"Call dropped",voicemail:"Voicemail",no_answer:"No answer",busy:"Busy",failed:"Failed",connected:"Connected"};
+async function airImport(){if(AIR.imp)return;AIR.imp=1;try{
+  for(const r of AIR.rows.filter(x=>x.status==="done")){const res=r.result||{},v=res.final_agent_variables||{},id="air_"+r.ref.replace(/^air_/,"");
+    if(!D().callevents[id]){const turns=(res.interaction_transcript||[]).filter(t=>t&&t.en_text).map((t,i)=>({sp:t.role==="agent"?0:1,t:String(t.en_text).slice(0,600),ms:i*4000}));
+      const fields=airFields(v),out=AIR_OUT[v.outcome]||v.outcome||"Connected";
+      const summary=["AI call ("+(v.language_used||r.lang||"")+"): "+out,v.role_wanted,v.location,v.expected_salary&&"expects ₹"+v.expected_salary,v.joining_date&&"joins "+v.joining_date,v.readback_confirmed?"details confirmed":"details not confirmed",v.recruiter_question&&"asked: "+v.recruiter_question].filter(Boolean).join(" · ").slice(0,300);
+      const at=Date.parse(r.updated_at)||now();
+      put("callevents",id,{phone:r.phone,dir:"ai",at,dur:Number(res.duration)||0,owner:"AI assistant",outcome:out,note:summary,ai:{st:"done",eng:"Sarvam agent",at,secs:Number(res.duration)||0,turns,fields,summary,rec:"0",note:""}});
+      const c=r.candidate_id?cand(r.candidate_id):null,ref=c?{candidateId:c.id}:{};
+      log("🤖 "+summary,ref);
+      if(v.needs_recruiter||v.outcome==="callback_requested")put("tasks",uid("t"),Object.assign({title:v.outcome==="callback_requested"?"Call back (asked the AI): "+(v.callback_time||"")+" · "+(r.name||r.phone.slice(-4)):"Recruiter call needed: "+(v.recruiter_question||"question for a recruiter")+" · "+(r.name||""),due:today(),owner:S.me,done:false,createdAt:now(),aiRef:r.ref},ref));
+      if(v.outcome==="screened")aicDeliver(id)}
+    await SB.c.from("air_calls").update({status:"imported",updated_at:new Date().toISOString()}).eq("ref",r.ref);r.status="imported"}
+  }catch(e){AIR.err=String(e&&e.message||e)}finally{AIR.imp=0}}
+async function airGo(ph){const p=airEligible().find(x=>x.phone===ph);if(!p)return;const b=airBlock();if(b){toast(b);return}if(AIR.busy[ph])return;AIR.busy[ph]=1;scheduleRender();
+  const ref="air_"+airRand(16),row={ref,token:airRand(32),phone:p.phone,name:p.name||null,lang:p.lang,source:p.src,candidate_id:p.cid||null};
+  try{const ins=await SB.c.from("air_calls").insert(row);if(ins.error)throw new Error(ins.error.message);
+    const r=await aicPost("/air/call",{ref});const j=await r.json().catch(()=>({}));
+    if(!j.ok){await SB.c.from("air_calls").update({status:"failed",outcome:String(j.error||r.status).slice(0,200),updated_at:new Date().toISOString()}).eq("ref",ref);throw new Error(j.error||("Error "+r.status))}
+    toast("🤖 AI is calling "+(p.name||"…"+p.phone.slice(-4))+" — the result appears here after the call")}
+  catch(e){toast("AI call: "+String(e&&e.message||e).slice(0,160))}
+  finally{delete AIR.busy[ph];airLoad(true)}}
+const airMask=ph=>"•••••• "+String(ph||"").slice(-4);
+VIEWS.air={title:()=>"AI recruiter",sub:()=>"An automated assistant calls people who applied, registered or called us, asks the intake questions in their language and fills drafts for you to check",
+  body(){if(!AIR.h&&!AIR.hp){AIR.hp=1;airHealth().finally(()=>{AIR.hp=0;scheduleRender()})}airLoad();
+    const h=AIR.h||{},live=store.mode==="sb",blk=airBlock(),el=live&&!AIR.noTable?airEligible():[],pm=airPilotMax();
+    const pill=(ok,t)=>`<span class="pill ${ok?"p-green":"p-amber"}">${ok?"✓":"•"} ${esc(t)}</span>`;
+    const steps=`<div class="card"><div class="b" style="margin-bottom:6px">Connect it — once, about 30 minutes</div><ol class="small" style="margin:0;padding-left:18px;line-height:1.7">
+      <li>Plivo: send the AI-call declaration (in the project doc “Spore AI Recruiter – Step 2”) as a support ticket. Wait for Plivo's reply.</li>
+      <li>Plivo: rent one more 080 number for the AI (about ₹200 a month). The Spore line 080 6553 9005 stays with the recruiters.</li>
+      <li>Sarvam dashboard: Voice Agents → create the agent from the step-2 instructions; Deploy → Phone Numbers → Add connection → Plivo (type the Plivo keys there yourself).</li>
+      <li>Supabase → SQL Editor: run <b>14-ai-recruiter.sql</b>.</li>
+      <li>Cloudflare → spore-cloud-line → Settings → Variables: add the Sarvam IDs and the AI number (names are listed on the right), the workspace key as a <b>secret</b> SARVAM_AGENT_KEY, and AIR_ON = on.</li>
+      <li>Come back here, switch on, and make the 20 pilot calls one by one.</li></ol></div>`;
+    const status=`<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${pill(live,"Live database")}${pill(live&&!AIR.noTable,"AI tables")}${pill(!!h.ready,"Sarvam connected")}${pill(!!h.on,"Voice server switch")}
+      <span class="grow"></span><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-act="airToggle" ${airOnApp()?"checked":""}> AI recruiter on</label></div>
+      ${h.missing&&h.missing.length?`<div class="small muted" style="margin-top:8px">Still to add on the voice server: ${h.missing.map(esc).join(", ")}</div>`:""}
+      <div class="small" style="margin-top:8px">${pm?`Pilot: <b>${Math.min(AIR.rows.length,pm)} / ${pm}</b> calls`:`Daily limit: <b>${airToday()} / ${airCap()}</b>`} · Hours 9:30 am – 7 pm, Mon–Sat · Do-not-call list: <b>${AIR.dnc.size}</b>
+      ${pm&&AIR.rows.length>=pm?` · <button class="btn sm" data-act="airPilotOk">Pilot reviewed — allow ${airCap()} a day</button>`:""}</div>
+      ${blk?`<div class="small" style="margin-top:6px;color:#b26a00">⏸ ${esc(blk)}</div>`:""}${AIR.err&&!AIR.noTable?`<div class="small" style="color:#c62828">${esc(AIR.err)}</div>`:""}</div>`;
+    const q=el.slice(0,60).map(p=>`<div class="row"><div class="grow"><div class="b">${esc(p.name||"(no name yet)")}</div><div class="small muted">${esc(p.src)} · ${ago(p.at)} · ${airMask(p.phone)} · starts in ${esc(p.lang)}${p.tries?` · tried ${p.tries}×`:""}</div></div>
+      <button class="btn sm ${blk?"":"pri"}" data-act="airGo" data-ph="${esc(p.phone)}" ${blk||AIR.busy[p.phone]?"disabled":""}>${AIR.busy[p.phone]?"Calling…":"🤖 AI call"}</button></div>`).join("");
+    const res=AIR.rows.slice(0,80).map(r=>{const v=(r.result||{}).final_agent_variables||{};const st=r.status==="imported"||r.status==="done"?(AIR_OUT[r.outcome]||r.outcome||"Done"):r.status==="missed"?(AIR_OUT[r.outcome]||"No answer"):r.status==="dialing"?"Calling…":r.status==="failed"?"Not placed":"Waiting";
+      return`<div class="row"><div class="grow"><div class="b">${esc(v.full_name||r.name||"Unknown")} <span class="pill ${/Screened/.test(st)?"p-green":/Calling|Waiting/.test(st)?"p-blue":"p-amber"}">${esc(st)}</span></div>
+       <div class="small muted">${esc([v.role_wanted,v.location,v.expected_salary&&"₹"+v.expected_salary].filter(Boolean).join(" · "))}${r.status==="failed"&&r.outcome?" — "+esc(r.outcome):""} · ${ago(Date.parse(r.updated_at||r.created_at))} · ${airMask(r.phone)}</div></div>
+       ${r.result?`<button class="btn sm" data-act="airView" data-ref="${esc(r.ref)}">View</button>`:""}</div>`}).join("");
+    return`<style>.airv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}.airv .card{padding:14px 16px;margin-bottom:12px}.airv .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#eee)}@media(max-width:900px){.airv{grid-template-columns:1fr}}</style><div class="airv"><div>${status}
+      <div class="card"><div class="b" style="margin-bottom:6px">Ready for an AI call (${el.length})</div><div class="small muted" style="margin-bottom:6px">Only people who applied, registered on the website or called us. Clients, placed candidates and the do-not-call list are left out. At most 3 tries per person.</div>${q||`<div class="small muted">${live?"Nobody waiting right now.":"Open the live Mycelium to see the queue."}</div>`}</div>
+      <div class="card"><div class="b" style="margin-bottom:6px">Results</div>${res||`<div class="small muted">No AI calls yet.</div>`}<div class="small muted" style="margin-top:6px">A screened call becomes an AI draft: a new person opens in the Spore form, an existing candidate gets suggestions on the profile. Nothing is saved until a person checks it.</div></div></div>
+      <div>${steps}<div class="card small"><div class="b">Voice-server settings to add</div>SARVAM_ORG_ID · SARVAM_WORKSPACE_ID · SARVAM_APP_ID · SARVAM_APP_VERSION · SARVAM_CONNECTION_ID · AIR_NUMBER (the AI's number, e.g. +9180…) · AIR_ON = on · secret <b>SARVAM_AGENT_KEY</b>.<br>Never paste keys in chat.</div>
+      <div class="card small"><div class="b">Rules the AI follows</div>Says it is an automated assistant of Spore Manpower at the start · speaks the caller's language · never promises a job or salary · never asks for Aadhaar, bank details, OTP or money · read-back of name, salary and experience · "not interested" or "don't call" goes on the permanent do-not-call list.</div></div></div>`}};
+const V76_ACTS={
+  airGo:el=>airGo(el.dataset.ph),
+  airToggle:el=>{if(!S.admin&&store.mode==="sb"){toast("Admin only");return}put("settings","main",Object.assign({},mainSet(),{airOn:!!el.checked}));toast(el.checked?"AI recruiter switched on":"AI recruiter switched off");scheduleRender()},
+  airPilotOk:()=>{confirmBox("Have you checked the 20 pilot calls? This allows up to "+airCap()+" AI calls a day.",()=>{put("settings","main",Object.assign({},mainSet(),{airPilotOk:true}));scheduleRender()},"Allow")},
+  airView:el=>{const r=AIR.rows.find(x=>x.ref===el.dataset.ref);if(!r)return;const res=r.result||{},v=res.final_agent_variables||{};
+    const kv=Object.entries(v).filter(([k,x])=>x!==""&&x!=null&&k!=="call_ref").map(([k,x])=>`<div class="mkv" style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #eee"><small class="muted">${esc(k.replace(/_/g," "))}</small><span>${esc(Array.isArray(x)?x.join(", "):String(x))}</span></div>`).join("");
+    const tr=(res.interaction_transcript||[]).map(t=>`<div style="margin:4px 0"><b>${t.role==="agent"?"🤖 AI":"🙂 Caller"}:</b> ${esc(t.en_text||"")}</div>`).join("");
+    openModal(`<div class="mh"><h3>🤖 AI call · ${esc(v.full_name||r.name||"")}</h3><button class="x" data-act="closeModal">×</button></div><div class="mb"><div class="small muted">${esc(AIR_OUT[r.outcome]||r.outcome||"")} · ${res.duration?Math.round(res.duration)+" s":""} · ${esc(fmtDate(Date.parse(r.updated_at)))}</div>
+      <div style="margin:10px 0">${kv||"<span class=small>Nothing collected.</span>"}</div><div class="b" style="margin-top:10px">Transcript (English)</div><div class="small" style="max-height:300px;overflow:auto">${tr||"—"}</div></div><div class="mf"><button class="btn" data-act="closeModal">Close</button></div>`)}};
+setInterval(()=>{if(S.admin&&store.mode==="sb"&&airOnApp()&&document.visibilityState==="visible")airLoad()},60000);
 if(window.__MYC_TAX_EXPORT)window.__MYC_TAX_EXPORT({VERTICALS,VSHORT,ROLE_LIB,ROLE_SYN,LOC_DB,LOC_ALIAS,EDU_LIST,LANGS,DOCS});
 /* ---------- misc UI ---------- */
 function toast(t){if(S.denied&&Date.now()-S.denied<900&&/saved|added|created|updated|deleted|moved|done/i.test(t))return;const el=document.createElement("div");el.className="toast";el.textContent=t;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),3200)}
@@ -7774,7 +7883,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dat
 
 /* ---------- boot ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if($("#auth")&&S.authMode==="login")showAuth("login")});
-Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS);themeApply();setTimeout(callCheck,2500);
+Object.assign(ACT,V7_ACTS,V8_ACTS,V11_ACTS,V12_ACTS,V13_ACTS,V14_ACTS,V15_ACTS,V16_ACTS,V17_ACTS,V18_ACTS,V19_ACTS,V21_ACTS,V22_ACTS,V23_ACTS,V25_ACTS,V27_ACTS,V29_ACTS,V31_ACTS,V32_ACTS,V33_ACTS,V34_ACTS,V35_ACTS,V38_ACTS,V38D_ACTS,V38E_ACTS,V38F_ACTS,V48_ACTS,V49_ACTS,V51_ACTS,V52_ACTS,V53_ACTS,V54_ACTS,V56_ACTS,V57_ACTS,V58_ACTS,V59_ACTS,V60_ACTS,V61_ACTS,V62_ACTS,V64_ACTS,V66_ACTS,V67_ACTS,V68_ACTS,V69_ACTS,V71_ACTS,V73_ACTS,V74_ACTS,V75_ACTS,V76_ACTS);themeApply();setTimeout(callCheck,2500);
 {const _db=VIEWS.dashboard.body;VIEWS.dashboard.body=function(){const h=_db.apply(this,arguments);return installNudge()+h}}
 capShareIn().then(()=>{if((S.capIn||S.cvRecIn)&&$("#vbody")&&$("#vbody").innerHTML){S.shellKey="";render()}});
 window.addEventListener("online",()=>{SB.online=true;chromeSoon();flush();syncNow()});
